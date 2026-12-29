@@ -74,8 +74,9 @@ const LEVELS = [
       { x: 660, y: 415, w: 190, h: 16 },
     ],
     surges: [
-      { x: 315, y: FLOOR_Y - 14, w: 100, h: 14, period: 3.1, warnAt: 1.3, activeAt: 2.1, phase: 0.0 },
-      { x: 580, y: FLOOR_Y - 14, w: 105, h: 14, period: 3.1, warnAt: 1.3, activeAt: 2.1, phase: 1.55 },
+      { x: 250, y: FLOOR_Y - 14, w: 105, h: 14, period: 2.4, warnAt: 0.9, activeAt: 1.45, phase: 0.0 },
+      { x: 520, y: FLOOR_Y - 14, w: 110, h: 14, period: 2.4, warnAt: 0.9, activeAt: 1.45, phase: 1.2 },
+      { x: 425, y: 211, w: 90, h: 14, period: 2.6, warnAt: 1.0, activeAt: 1.6, phase: 0.6 },
     ],
     mirrors: [
       { x: 320, y: 150, angle: 0 },   // upper lane bounce / split
