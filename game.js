@@ -297,11 +297,19 @@ function setMode(newMode) {
       "Resume"
     );
   } else if (newMode === GAME_STATE.LEVEL_CLEAR) {
-    showOverlay(
-      `SECTOR ${state.levelIndex + 1} COMPLETE`,
-      `All required solar receivers activated in ${state.moves} move${state.moves === 1 ? "" : "s"}.`,
-      "Continue"
-    );
+    if (state.levelIndex === 0) {
+      showOverlay(
+        "LEVEL 1 COMPLETE — VICTORY",
+        "Solar receiver charged! Ahead in Level 2: Watch out for the 3-second Shadow Hazard and Voltage Surges.",
+        "Continue to Level 2"
+      );
+    } else {
+      showOverlay(
+        `SECTOR ${state.levelIndex + 1} COMPLETE`,
+        `All required solar receivers activated in ${state.moves} move${state.moves === 1 ? "" : "s"}.`,
+        `Continue to Level ${state.levelIndex + 2}`
+      );
+    }
   } else if (newMode === GAME_STATE.GAME_OVER) {
     showOverlay(
       "SHADOW CAUGHT YOU",
@@ -743,32 +751,34 @@ function update(dt) {
     updatePlayer(dt);
     recordPlayerHistory();
 
-    // Emit dark purple particles from the 3-second delayed shadow enemy & check collision
-    const shadow = getPlayerStateAtDelay(HISTORY_DELAY_SEC);
-    if (shadow) {
-      if (Math.random() < 0.38) {
-        spawnSparks(
-          shadow.x + state.player.w / 2 + (Math.random() - 0.5) * 14,
-          shadow.y + state.player.h / 2 + (Math.random() - 0.5) * 28,
-          Math.random() < 0.5 ? "#9d4edd" : "#5a189a",
-          1
-        );
-      }
+    // Introduce the 3-second delayed shadow enemy starting after the Level 1 tutorial
+    if (state.levelIndex > 0) {
+      const shadow = getPlayerStateAtDelay(HISTORY_DELAY_SEC);
+      if (shadow) {
+        if (Math.random() < 0.38) {
+          spawnSparks(
+            shadow.x + state.player.w / 2 + (Math.random() - 0.5) * 14,
+            shadow.y + state.player.h / 2 + (Math.random() - 0.5) * 28,
+            Math.random() < 0.5 ? "#9d4edd" : "#5a189a",
+            1
+          );
+        }
 
-      // Forgiving hitbox shrink so grazing edges feels fair
-      const p = state.player;
-      const pad = 4;
-      const overlaps =
-        p.x + pad < shadow.x + p.w - pad &&
-        p.x + p.w - pad > shadow.x + pad &&
-        p.y + pad < shadow.y + p.h - pad &&
-        p.y + p.h - pad > shadow.y + pad;
+        // Forgiving hitbox shrink so grazing edges feels fair
+        const p = state.player;
+        const pad = 4;
+        const overlaps =
+          p.x + pad < shadow.x + p.w - pad &&
+          p.x + p.w - pad > shadow.x + pad &&
+          p.y + pad < shadow.y + p.h - pad &&
+          p.y + p.h - pad > shadow.y + pad;
 
-      if (overlaps) {
-        spawnSparks(p.x + p.w / 2, p.y + p.h / 2, "#ff4d6d", 14);
-        spawnSparks(shadow.x + p.w / 2, shadow.y + p.h / 2, "#c77dff", 14);
-        setMode(GAME_STATE.GAME_OVER);
-        return;
+        if (overlaps) {
+          spawnSparks(p.x + p.w / 2, p.y + p.h / 2, "#ff4d6d", 14);
+          spawnSparks(shadow.x + p.w / 2, shadow.y + p.h / 2, "#c77dff", 14);
+          setMode(GAME_STATE.GAME_OVER);
+          return;
+        }
       }
     }
 
@@ -1732,6 +1742,7 @@ function drawSurges() {
 }
 
 function drawShadowEnemy() {
+  if (state.levelIndex === 0) return; // Introduced after Level 1 tutorial
   const s = getPlayerStateAtDelay(HISTORY_DELAY_SEC);
   if (!s) return;
 
