@@ -33,8 +33,14 @@ const LEVELS = [
     walls: [
       { x: 420, y: 220, w: 28, h: 140 },
     ],
+    platforms: [
+      { x: 140, y: 420, w: 180, h: 16 },
+      { x: 370, y: 360, w: 160, h: 16 },
+      { x: 580, y: 430, w: 210, h: 16 },
+      { x: 540, y: 250, w: 170, h: 16 },
+    ],
     mirrors: [
-      { x: 640, y: 290, angle: 0 }, // solve: 45° or 135° -> 135°? Right (1,0) -> Up (0,-1) needs 45° (/)
+      { x: 640, y: 290, angle: 0 },
     ],
   },
   {
@@ -48,9 +54,15 @@ const LEVELS = [
       { x: 320, y: 360, w: 30, h: 140 },
       { x: 630, y: 80, w: 30, h: 150 },
     ],
+    platforms: [
+      { x: 100, y: 430, w: 170, h: 16 },
+      { x: 260, y: 340, w: 160, h: 16 },
+      { x: 470, y: 410, w: 150, h: 16 },
+      { x: 660, y: 320, w: 180, h: 16 },
+    ],
     mirrors: [
-      { x: 480, y: 150, angle: 90 }, // solve: 135° (\) -> down to relay (480,280) and mirror (480,420)
-      { x: 480, y: 420, angle: 0 },  // solve: 135° (\) -> right to receiver (800,420)
+      { x: 480, y: 150, angle: 90 },
+      { x: 480, y: 420, angle: 0 },
     ],
   },
   {
@@ -64,10 +76,16 @@ const LEVELS = [
     walls: [
       { x: 470, y: 260, w: 30, h: 240 },
     ],
+    platforms: [
+      { x: 110, y: 415, w: 180, h: 16 },
+      { x: 260, y: 320, w: 170, h: 16 },
+      { x: 540, y: 390, w: 170, h: 16 },
+      { x: 640, y: 270, w: 190, h: 16 },
+    ],
     mirrors: [
-      { x: 360, y: 440, angle: 90 }, // solve: 45° (/) -> up through relay1 to (360,150)
-      { x: 360, y: 150, angle: 0 },  // solve: 45° (/) -> right through relay2 to (810,150)
-      { x: 700, y: 320, angle: 45 }, // decoy / optional mirror
+      { x: 360, y: 440, angle: 90 },
+      { x: 360, y: 150, angle: 0 },
+      { x: 700, y: 320, angle: 45 },
     ],
   },
   {
@@ -82,9 +100,15 @@ const LEVELS = [
       { x: 290, y: 230, w: 320, h: 28 },
       { x: 290, y: 330, w: 320, h: 28 },
     ],
+    platforms: [
+      { x: 90, y: 430, w: 160, h: 16 },
+      { x: 250, y: 330, w: 120, h: 16 },
+      { x: 640, y: 420, w: 190, h: 16 },
+      { x: 660, y: 270, w: 170, h: 16 },
+    ],
     mirrors: [
-      { x: 780, y: 130, angle: 0 },  // solve: 135° (\) -> down to (780,450)
-      { x: 780, y: 450, angle: 90 }, // solve: 45° (/) -> left through relay2 to (130,450)
+      { x: 780, y: 130, angle: 0 },
+      { x: 780, y: 450, angle: 90 },
       { x: 510, y: 290, angle: 135 },
       { x: 210, y: 290, angle: 45 },
     ],
@@ -113,6 +137,7 @@ let state = {
   receiver: null,
   relays: [],
   walls: [],
+  platforms: [],
   mirrors: [],
   clearTimer: 0,
   keys: { left: false, right: false, jump: false },
@@ -193,6 +218,7 @@ function loadLevel(index) {
   state.receiver = { ...def.receiver, energized: false };
   state.relays = def.relays.map((r) => ({ x: r.x, y: r.y, energized: false, pulse: Math.random() * Math.PI * 2 }));
   state.walls = def.walls.map((w) => ({ ...w }));
+  state.platforms = (def.platforms || []).map((pl) => ({ ...pl }));
   state.mirrors = def.mirrors.map((m) => ({
     x: m.x,
     y: m.y,
@@ -682,6 +708,7 @@ function render() {
   drawSubstationBackground();
   drawRelayTrenches();
   drawWalls();
+  drawPlatforms();
   drawBeams();
   drawRelays();
   drawEmitter();
@@ -867,6 +894,45 @@ function drawWalls() {
     ctx.fillRect(w.x + w.w - 6, w.y + 3, 3, 3);
     ctx.fillRect(w.x + 3, w.y + w.h - 6, 3, 3);
     ctx.fillRect(w.x + w.w - 6, w.y + w.h - 6, 3, 3);
+  }
+  ctx.restore();
+}
+
+function drawPlatforms() {
+  ctx.save();
+  for (const pl of state.platforms) {
+    // Drop shadow underneath catwalk
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.fillRect(pl.x + 4, pl.y + 6, pl.w, pl.h);
+
+    // Metallic girder body
+    const platGrad = ctx.createLinearGradient(pl.x, pl.y, pl.x, pl.y + pl.h);
+    platGrad.addColorStop(0, "#1f2b45");
+    platGrad.addColorStop(1, "#0e1424");
+    ctx.fillStyle = platGrad;
+    ctx.fillRect(pl.x, pl.y, pl.w, pl.h);
+
+    // Purple side frame
+    ctx.strokeStyle = "#b388ff";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(pl.x, pl.y, pl.w, pl.h);
+
+    // Glowing neon blue landing edge on top
+    ctx.strokeStyle = "#00e5ff";
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = "#00e5ff";
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.moveTo(pl.x + 2, pl.y + 1);
+    ctx.lineTo(pl.x + pl.w - 2, pl.y + 1);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Orange rivets / support marks
+    ctx.fillStyle = "#ff9100";
+    for (let x = pl.x + 12; x < pl.x + pl.w - 8; x += 28) {
+      ctx.fillRect(x, pl.y + pl.h - 6, 6, 3);
+    }
   }
   ctx.restore();
 }
@@ -1176,22 +1242,31 @@ function updatePlayer(dt) {
     p.vx = 0;
   }
 
-  // Integrate vertical position & resolve floor / bulkhead collisions
+  // Integrate vertical position & resolve elevated platform / bulkhead / floor collisions
   const prevBottom = p.y + p.h;
   p.y += p.vy * dt;
+  const nextBottom = p.y + p.h;
   let onSurface = false;
 
-  // Land on top of industrial bulkhead walls
+  // Ceiling boundary clamp
+  if (p.y < 22) {
+    p.y = 22;
+    if (p.vy < 0) p.vy = 0;
+  }
+
+  // Swept landing collision (prevents tunneling / falling through platforms)
   if (p.vy >= 0) {
-    for (const w of state.walls) {
-      const withinX = p.x + p.w > w.x + 2 && p.x < w.x + w.w - 2;
-      if (withinX && prevBottom <= w.y + 8 && p.y + p.h >= w.y) {
+    const surfaces = [...state.platforms, ...state.walls];
+    for (const s of surfaces) {
+      const withinX = p.x + p.w > s.x + 2 && p.x < s.x + s.w - 2;
+      if (withinX && prevBottom <= s.y + 4 && nextBottom >= s.y) {
         if (!p.grounded && p.vy > 180) {
-          spawnSparks(p.x + p.w / 2, w.y, "#ff9100", 5);
+          spawnSparks(p.x + p.w / 2, s.y, "#ff9100", 5);
         }
-        p.y = w.y - p.h;
+        p.y = s.y - p.h;
         p.vy = 0;
         onSurface = true;
+        break;
       }
     }
   }
