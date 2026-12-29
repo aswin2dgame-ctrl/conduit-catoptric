@@ -233,6 +233,10 @@ function setupCanvas() {
     statusText: document.getElementById("statusText"),
     resetBtn: document.getElementById("resetBtn"),
     pauseBtn: document.getElementById("pauseBtn"),
+    howToPlayBtn: document.getElementById("howToPlayBtn"),
+    overlayHelpBtn: document.getElementById("overlayHelpBtn"),
+    tutorialModal: document.getElementById("tutorialModal"),
+    closeTutorialBtn: document.getElementById("closeTutorialBtn"),
     overlay: document.getElementById("overlay"),
     overlayTitle: document.getElementById("overlayTitle"),
     overlayDesc: document.getElementById("overlayDesc"),
@@ -644,6 +648,45 @@ function setupInput() {
       setMode(GAME_STATE.PLAYING);
     } else if (state.mode === GAME_STATE.LEVEL_CLEAR || state.mode === GAME_STATE.VICTORY) {
       advanceLevel();
+    }
+  });
+
+  // In-game How to Play tutorial modal
+  let modeBeforeTutorial = null;
+  const openTutorial = () => {
+    if (!ui.tutorialModal) return;
+    if (ui.tutorialModal.classList.contains("hidden")) {
+      modeBeforeTutorial = state.mode;
+      if (state.mode === GAME_STATE.PLAYING) {
+        state.mode = GAME_STATE.PAUSED;
+        ui.pauseBtn.textContent = "Resume";
+      }
+      ui.tutorialModal.classList.remove("hidden");
+    }
+  };
+  const closeTutorial = () => {
+    if (!ui.tutorialModal || ui.tutorialModal.classList.contains("hidden")) return;
+    ui.tutorialModal.classList.add("hidden");
+    if (modeBeforeTutorial === GAME_STATE.PLAYING) {
+      state.mode = GAME_STATE.PLAYING;
+      ui.pauseBtn.textContent = "Pause";
+    }
+    modeBeforeTutorial = null;
+  };
+
+  if (ui.howToPlayBtn) ui.howToPlayBtn.addEventListener("click", openTutorial);
+  if (ui.overlayHelpBtn) ui.overlayHelpBtn.addEventListener("click", openTutorial);
+  if (ui.closeTutorialBtn) ui.closeTutorialBtn.addEventListener("click", closeTutorial);
+
+  window.addEventListener("keydown", (evt) => {
+    if (evt.key === "h" || evt.key === "H") {
+      if (ui.tutorialModal && ui.tutorialModal.classList.contains("hidden")) {
+        openTutorial();
+      } else {
+        closeTutorial();
+      }
+    } else if (evt.key === "Escape") {
+      closeTutorial();
     }
   });
 }

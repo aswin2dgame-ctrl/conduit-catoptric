@@ -50,6 +50,7 @@
       </div>
 
       <div class="hud-actions">
+        <button id="howToPlayBtn" class="btn" title="How to Play (H)">Help</button>
         <button id="resetBtn" class="btn" title="Reset Sector (R)">Reset</button>
         <button id="pauseBtn" class="btn" title="Pause / Resume (P)">Pause</button>
       </div>
@@ -69,7 +70,46 @@
             <span><strong>Click</strong> snap 45°</span>
             <span><strong>R</strong> reset</span>
           </div>
-          <button id="overlayBtn" class="btn btn-primary">Start</button>
+          <div class="overlay-actions">
+            <button id="overlayBtn" class="btn btn-primary">Start</button>
+            <button id="overlayHelpBtn" class="btn">How to Play</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tutorialModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tutorialTitle">
+        <div class="overlay-card tutorial-card">
+          <h2 id="tutorialTitle">HOW TO PLAY</h2>
+          <p class="tutorial-sub">Route the sunlight beam through every Shadow Relay and charge all Solar Receivers.</p>
+
+          <div class="tutorial-grid">
+            <div class="tutorial-item">
+              <span class="t-badge cyan">MOVE</span>
+              <div><strong>A / D</strong> or <strong>&larr; / &rarr;</strong> to run across the substation deck.</div>
+            </div>
+            <div class="tutorial-item">
+              <span class="t-badge cyan">JUMP</span>
+              <div><strong>Space</strong>, <strong>W</strong>, or <strong>&uarr;</strong> to jump onto elevated catwalk platforms.</div>
+            </div>
+            <div class="tutorial-item">
+              <span class="t-badge yellow">REFLECTORS</span>
+              <div><strong>Click &amp; Drag</strong> to tilt smoothly, <strong>Q / E</strong> for 5° steps, or <strong>Click</strong> to snap 45°.</div>
+            </div>
+            <div class="tutorial-item">
+              <span class="t-badge purple">SHADOW (LVL 2+)</span>
+              <div>Your <strong>3-second shadow echo</strong> retraces your exact path—keep moving!</div>
+            </div>
+            <div class="tutorial-item">
+              <span class="t-badge orange">SURGES (LVL 2+)</span>
+              <div>Wait out flashing <strong>WARNING</strong> bars or jump over active electric arcs.</div>
+            </div>
+            <div class="tutorial-item">
+              <span class="t-badge green">KEYS</span>
+              <div><strong>P</strong> Pause/Resume &bull; <strong>R</strong> Instant Restart &bull; <strong>H</strong> Toggle Help</div>
+            </div>
+          </div>
+
+          <button id="closeTutorialBtn" class="btn btn-primary">Got It</button>
         </div>
       </div>
     </main>

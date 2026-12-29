@@ -245,3 +245,70 @@ canvas {
 .footer-bar .hint {
   opacity: 0.8;
 }
+
+.overlay-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.tutorial-card {
+  width: min(560px, 92%);
+  text-align: left;
+}
+
+.tutorial-card h2 {
+  text-align: center;
+}
+
+.tutorial-sub {
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.tutorial-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.tutorial-item {
+  background: rgba(8, 12, 22, 0.85);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #c5d4ec;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tutorial-item strong {
+  color: var(--text);
+}
+
+.t-badge {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.t-badge.cyan { color: var(--plasma); border: 1px solid rgba(0, 229, 255, 0.35); }
+.t-badge.yellow { color: var(--yellow); border: 1px solid rgba(255, 234, 0, 0.35); }
+.t-badge.purple { color: var(--purple); border: 1px solid rgba(179, 136, 255, 0.35); }
+.t-badge.orange { color: var(--orange); border: 1px solid rgba(255, 145, 0, 0.35); }
+.t-badge.green { color: #76ff03; border: 1px solid rgba(118, 255, 3, 0.35); }
+
+#closeTutorialBtn {
+  display: block;
+  margin: 0 auto;
+}
