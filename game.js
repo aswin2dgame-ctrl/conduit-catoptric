@@ -960,17 +960,17 @@ function drawBeams() {
   if (state.beamSegments.length === 0) return;
 
   const isComplete = state.receiverEnergized && state.allRelaysEnergized;
-  const outerColor = isComplete ? "#ffea00" : "#b388ff";
-  const midColor = isComplete ? "#ff9100" : "#00e5ff";
-  const flicker = 0.88 + Math.sin(state.time * 20) * 0.12;
+  const outerColor = isComplete ? "#ffea00" : "#ff9100";
+  const midColor = isComplete ? "#fff176" : "#ffea00";
+  const flicker = 0.9 + Math.sin(state.time * 18) * 0.1;
 
   ctx.save();
   ctx.lineCap = "round";
 
-  // Wide purple / yellow aura
+  // Wide golden-orange solar glow
   ctx.strokeStyle = outerColor;
-  ctx.globalAlpha = 0.24 * flicker;
-  ctx.lineWidth = 18;
+  ctx.globalAlpha = 0.22 * flicker;
+  ctx.lineWidth = 20;
   ctx.beginPath();
   for (const seg of state.beamSegments) {
     ctx.moveTo(seg.x1, seg.y1);
@@ -978,27 +978,48 @@ function drawBeams() {
   }
   ctx.stroke();
 
-  // Mid neon blue / orange conduit sheath
+  // Mid bright sunlight beam
   ctx.strokeStyle = midColor;
   ctx.globalAlpha = 0.65 * flicker;
   ctx.lineWidth = 7;
   ctx.stroke();
 
-  // Hot white-yellow / white-cyan core
+  // Crisp white-yellow directional core
   ctx.globalAlpha = 1;
-  ctx.strokeStyle = isComplete ? "#fffde7" : "#e6fbff";
-  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = "#fffde7";
+  ctx.lineWidth = 2.8;
   ctx.stroke();
 
+  // Animated directional light pulses along each ray segment
+  ctx.fillStyle = isComplete ? "#00e5ff" : "#fffde7";
+  for (const seg of state.beamSegments) {
+    const dx = seg.x2 - seg.x1;
+    const dy = seg.y2 - seg.y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 30) continue;
+    const spacing = 52;
+    const offset = (state.time * 140) % spacing;
+    for (let d = offset; d < len; d += spacing) {
+      const px = seg.x1 + (dx / len) * d;
+      const py = seg.y1 + (dy / len) * d;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(px, py, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   // Impact flare at final hit point
+  ctx.globalAlpha = 1;
   const last = state.beamSegments[state.beamSegments.length - 1];
-  const grad = ctx.createRadialGradient(last.x2, last.y2, 1, last.x2, last.y2, 18);
-  grad.addColorStop(0, isComplete ? "#ffea00" : "#00e5ff");
-  grad.addColorStop(0.5, isComplete ? "rgba(255, 145, 0, 0.55)" : "rgba(179, 136, 255, 0.5)");
-  grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+  const grad = ctx.createRadialGradient(last.x2, last.y2, 1, last.x2, last.y2, 22);
+  grad.addColorStop(0, "#fffde7");
+  grad.addColorStop(0.35, "#ffea00");
+  grad.addColorStop(0.7, "rgba(255, 145, 0, 0.45)");
+  grad.addColorStop(1, "rgba(255, 145, 0, 0)");
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.arc(last.x2, last.y2, 18, 0, Math.PI * 2);
+  ctx.arc(last.x2, last.y2, 22, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -1009,37 +1030,61 @@ function drawEmitter() {
   ctx.save();
   ctx.translate(e.x, e.y);
 
-  // Heavy industrial octagonal base
-  ctx.fillStyle = "#101626";
-  ctx.strokeStyle = "#b388ff";
-  ctx.lineWidth = 2.5;
-  ctx.shadowColor = "#b388ff";
-  ctx.shadowBlur = 10;
+  // Ambient sunlight corona halo
+  const halo = ctx.createRadialGradient(0, 0, 10, 0, 0, 54);
+  halo.addColorStop(0, "rgba(255, 234, 0, 0.42)");
+  halo.addColorStop(0.5, "rgba(255, 145, 0, 0.16)");
+  halo.addColorStop(1, "rgba(255, 145, 0, 0)");
+  ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(0, 0, NODE_RADIUS + 4, 0, Math.PI * 2);
+  ctx.arc(0, 0, 54, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rotating sun-ray spikes
+  ctx.save();
+  ctx.rotate(state.time * 0.45);
+  ctx.strokeStyle = "#ffea00";
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.75;
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI * 2) / 12;
+    const r1 = NODE_RADIUS + 4;
+    const r2 = NODE_RADIUS + (i % 2 === 0 ? 15 : 10);
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+    ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Solar emitter housing
+  ctx.fillStyle = "#191206";
+  ctx.strokeStyle = "#ff9100";
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = "#ff9100";
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.arc(0, 0, NODE_RADIUS + 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Inner neon blue emitter ring
-  ctx.strokeStyle = "#00e5ff";
-  ctx.lineWidth = 2;
-  ctx.shadowColor = "#00e5ff";
-  ctx.shadowBlur = 14;
-  ctx.beginPath();
-  ctx.arc(0, 0, NODE_RADIUS - 3, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Pulsing plasma core
-  const pulse = 8 + Math.sin(state.time * 7) * 1.8;
-  ctx.fillStyle = "#00e5ff";
+  // Glowing golden sun core
+  const pulse = 11 + Math.sin(state.time * 6) * 1.8;
+  const coreGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, pulse);
+  coreGrad.addColorStop(0, "#ffffff");
+  coreGrad.addColorStop(0.55, "#ffea00");
+  coreGrad.addColorStop(1, "#ff9100");
+  ctx.fillStyle = coreGrad;
+  ctx.shadowColor = "#ffea00";
+  ctx.shadowBlur = 18;
   ctx.beginPath();
   ctx.arc(0, 0, pulse, 0, Math.PI * 2);
   ctx.fill();
 
-  // Direction nozzle
+  // Direction emitter nozzle
   ctx.rotate((e.dir * Math.PI) / 180);
-  ctx.fillStyle = "#ffea00";
-  ctx.fillRect(NODE_RADIUS - 5, -4, 12, 8);
+  ctx.fillStyle = "#fffde7";
+  ctx.fillRect(NODE_RADIUS - 6, -4.5, 13, 9);
 
   ctx.restore();
 }
