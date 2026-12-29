@@ -217,7 +217,7 @@ function loadLevel(index) {
   state.beamSegments = [];
 
   state.emitter = { ...def.emitter };
-  state.receiver = { ...def.receiver, energized: false };
+  state.receiver = { ...def.receiver, energized: false, charge: 0 };
   state.relays = def.relays.map((r) => ({ x: r.x, y: r.y, energized: false, pulse: Math.random() * Math.PI * 2 }));
   state.walls = def.walls.map((w) => ({ ...w }));
   state.platforms = (def.platforms || []).map((pl) => ({ ...pl }));
@@ -706,17 +706,23 @@ function update(dt) {
     }
   }
 
-  // Check win condition
-  if (state.mode === GAME_STATE.PLAYING && state.receiverEnergized && state.allRelaysEnergized) {
-    state.clearTimer += dt;
-    if (Math.random() < 0.35) {
-      spawnSparks(state.receiver.x, state.receiver.y, "#76ff03", 2);
+  // Solar receiver charging progress & win condition
+  if (state.mode === GAME_STATE.PLAYING) {
+    if (state.receiverEnergized && state.allRelaysEnergized) {
+      state.receiver.charge = Math.min(1, state.receiver.charge + dt * 0.9);
+      if (Math.random() < 0.45) {
+        spawnSparks(state.receiver.x, state.receiver.y, "#ffea00", 2);
+      }
+      if (state.receiver.charge >= 1) {
+        state.clearTimer += dt;
+        if (state.clearTimer >= 0.45) {
+          setMode(GAME_STATE.LEVEL_CLEAR);
+        }
+      }
+    } else {
+      state.receiver.charge = Math.max(0, state.receiver.charge - dt * 0.65);
+      state.clearTimer = 0;
     }
-    if (state.clearTimer >= 0.75) {
-      setMode(GAME_STATE.LEVEL_CLEAR);
-    }
-  } else {
-    state.clearTimer = 0;
   }
 }
 
@@ -1137,18 +1143,31 @@ function drawRelays() {
 
 function drawReceiver() {
   const rec = state.receiver;
+  const charge = rec.charge || 0;
   const fullyActive = rec.energized && state.allRelaysEnergized;
-  const color = fullyActive ? "#ffea00" : rec.energized ? "#ff9100" : "#b388ff";
+  const color = charge >= 1 ? "#00e5ff" : fullyActive ? "#ffea00" : rec.energized ? "#ff9100" : "#b388ff";
 
   ctx.save();
   ctx.translate(rec.x, rec.y);
+
+  // Outer ambient glow when charging or active
+  if (fullyActive || charge > 0) {
+    const auraR = RECEIVER_RADIUS + 20 + charge * 18;
+    const aura = ctx.createRadialGradient(0, 0, 8, 0, 0, auraR);
+    aura.addColorStop(0, `rgba(255, 234, 0, ${0.22 + charge * 0.25})`);
+    aura.addColorStop(1, "rgba(255, 145, 0, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Solar receiver outer collector petals
   const petalCount = 8;
   for (let i = 0; i < petalCount; i++) {
     ctx.save();
-    ctx.rotate((i * Math.PI * 2) / petalCount + state.time * (fullyActive ? 0.5 : 0.1));
-    ctx.fillStyle = fullyActive ? "rgba(255, 234, 0, 0.25)" : "rgba(255, 145, 0, 0.12)";
+    ctx.rotate((i * Math.PI * 2) / petalCount + state.time * (fullyActive ? 0.6 + charge * 1.4 : 0.1));
+    ctx.fillStyle = fullyActive ? `rgba(255, 234, 0, ${0.2 + charge * 0.35})` : "rgba(255, 145, 0, 0.12)";
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -1162,15 +1181,16 @@ function drawReceiver() {
   ctx.strokeStyle = color;
   ctx.lineWidth = 3;
   ctx.shadowColor = color;
-  ctx.shadowBlur = fullyActive ? 26 : rec.energized ? 14 : 6;
-  ctx.fillStyle = fullyActive ? "rgba(255, 234, 0, 0.2)" : "#0d1220";
+  ctx.shadowBlur = fullyActive ? 20 + charge * 16 : rec.energized ? 14 : 6;
+  ctx.fillStyle = fullyActive ? `rgba(255, 234, 0, ${0.15 + charge * 0.22})` : "#0d1220";
   ctx.beginPath();
   ctx.arc(0, 0, RECEIVER_RADIUS, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
   // Inner spinning collector arcs
-  ctx.rotate(state.time * (fullyActive ? 2.8 : 0.9));
+  ctx.save();
+  ctx.rotate(state.time * (fullyActive ? 2.4 + charge * 3 : 0.9));
   ctx.strokeStyle = fullyActive ? "#00e5ff" : "#ff9100";
   ctx.lineWidth = 2.2;
   ctx.beginPath();
@@ -1179,12 +1199,48 @@ function drawReceiver() {
   ctx.beginPath();
   ctx.arc(0, 0, RECEIVER_RADIUS - 8, Math.PI, Math.PI * 1.72);
   ctx.stroke();
+  ctx.restore();
 
   // Center core
-  ctx.fillStyle = fullyActive ? "#ffea00" : color;
+  ctx.fillStyle = charge >= 1 ? "#ffffff" : fullyActive ? "#ffea00" : color;
   ctx.beginPath();
-  ctx.arc(0, 0, 5, 0, Math.PI * 2);
+  ctx.arc(0, 0, 5 + charge * 3, 0, Math.PI * 2);
   ctx.fill();
+
+  // Radial charging progress ring
+  const ringR = RECEIVER_RADIUS + 13;
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(139, 150, 184, 0.25)";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  if (charge > 0) {
+    ctx.strokeStyle = charge >= 1 ? "#00e5ff" : "#ffea00";
+    ctx.shadowColor = ctx.strokeStyle;
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, ringR, -Math.PI / 2, -Math.PI / 2 + charge * Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // Percentage / feedback label below receiver
+  ctx.font = "700 11px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  if (rec.energized && !state.allRelaysEnergized) {
+    ctx.fillStyle = "#ff9100";
+    ctx.fillText("RELAYS OFFLINE", 0, ringR + 14);
+  } else if (charge > 0) {
+    ctx.fillStyle = charge >= 1 ? "#00e5ff" : "#ffea00";
+    ctx.fillText(charge >= 1 ? "ACTIVATED" : `CHARGING ${Math.round(charge * 100)}%`, 0, ringR + 14);
+  } else {
+    ctx.fillStyle = "#8b96b8";
+    ctx.fillText("SOLAR RECEIVER", 0, ringR + 14);
+  }
 
   ctx.restore();
 }
