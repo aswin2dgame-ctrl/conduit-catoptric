@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plasma Conduit: Shadow Relay</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud">
+      <div class="brand">
+        <span class="pulse-dot"></span>
+        <h1>PLASMA CONDUIT <span class="divider">//</span> <span class="subtitle">SHADOW RELAY</span></h1>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat">
+          <span class="label">SECTOR</span>
+          <span class="value" id="levelDisplay">1 / 4</span>
+        </div>
+        <div class="stat">
+          <span class="label">RELAYS</span>
+          <span class="value" id="relayDisplay">0 / 0</span>
+        </div>
+        <div class="stat">
+          <span class="label">MOVES</span>
+          <span class="value" id="movesDisplay">0</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="resetBtn" class="btn" title="Reset Sector (R)">Reset</button>
+        <button id="pauseBtn" class="btn" title="Pause / Resume (P)">Pause</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="gameCanvas" width="960" height="580" aria-label="Plasma Conduit: Shadow Relay game canvas"></canvas>
+
+      <div id="overlay" class="overlay hidden">
+        <div class="overlay-card">
+          <h2 id="overlayTitle">PLASMA CONDUIT</h2>
+          <p id="overlayDesc">Route the plasma beam through all Shadow Relays and into the Core Receiver.</p>
+          <div class="overlay-controls">
+            <span><strong>Click</strong> mirror to rotate 45°</span>
+            <span><strong>Right-Click</strong> to rotate back</span>
+            <span><strong>R</strong> reset</span>
+            <span><strong>P</strong> pause</span>
+          </div>
+          <button id="overlayBtn" class="btn btn-primary">Start</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer-bar">
+      <span id="statusText">Click mirrors to rotate them. Energize all Shadow Relays to unlock the Receiver Core.</span>
+      <span class="hint">Right-click reverses rotation &bull; Hover mirrors to highlight</span>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
