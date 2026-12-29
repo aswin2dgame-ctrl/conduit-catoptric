@@ -181,6 +181,7 @@ function setupCanvas() {
   ui = {
     levelDisplay: document.getElementById("levelDisplay"),
     relayDisplay: document.getElementById("relayDisplay"),
+    receiverDisplay: document.getElementById("receiverDisplay"),
     movesDisplay: document.getElementById("movesDisplay"),
     statusText: document.getElementById("statusText"),
     resetBtn: document.getElementById("resetBtn"),
@@ -260,18 +261,15 @@ function setMode(newMode) {
       "Resume"
     );
   } else if (newMode === GAME_STATE.LEVEL_CLEAR) {
-    const isLast = state.levelIndex >= LEVELS.length - 1;
     showOverlay(
-      isLast ? "ALL SECTORS LINKED" : `SECTOR ${state.levelIndex + 1} COMPLETE`,
-      isLast
-        ? `Shadow Relay grid stabilized across all ${LEVELS.length} sectors.`
-        : `Plasma conduit established in ${state.moves} move${state.moves === 1 ? "" : "s"}.`,
-      isLast ? "Play Again" : "Next Sector"
+      `SECTOR ${state.levelIndex + 1} COMPLETE`,
+      `All required solar receivers activated in ${state.moves} move${state.moves === 1 ? "" : "s"}.`,
+      "Continue"
     );
   } else if (newMode === GAME_STATE.VICTORY) {
     showOverlay(
-      "GRID STABILIZED",
-      "Every Shadow Relay is energized. The Catoptric Conduit is online.",
+      "VICTORY — GRID STABILIZED",
+      `All ${LEVELS.length} sectors and every solar receiver are online. Plasma Conduit: Shadow Relay complete!`,
       "Play Again"
     );
   } else {
@@ -662,16 +660,22 @@ function spawnSparks(x, y, color, count) {
 
 function updateHUD() {
   const activeRelays = state.relays.filter((r) => r.energized).length;
+  const activeReceivers = state.receiver && state.receiver.charge >= 1 ? 1 : 0;
   ui.levelDisplay.textContent = `${state.levelIndex + 1} / ${LEVELS.length}`;
   ui.relayDisplay.textContent = `${activeRelays} / ${state.relays.length}`;
+  if (ui.receiverDisplay) {
+    ui.receiverDisplay.textContent = `${activeReceivers} / 1`;
+  }
   ui.movesDisplay.textContent = String(state.moves);
 
   if (state.receiverEnergized && !state.allRelaysEnergized) {
     ui.statusText.textContent = "Core hit, but Shadow Relays are still offline! Route the beam through every relay.";
+  } else if (state.receiver && state.receiver.charge >= 1) {
+    ui.statusText.textContent = "Solar receiver activated! Sector link complete.";
   } else if (state.allRelaysEnergized && state.receiverEnergized) {
-    ui.statusText.textContent = "Conduit complete! Stabilizing sector link...";
+    ui.statusText.textContent = `Charging solar receiver: ${Math.round((state.receiver.charge || 0) * 100)}%`;
   } else {
-    ui.statusText.textContent = `Sector ${state.levelIndex + 1}: ${LEVELS[state.levelIndex].name} — Click mirrors to rotate 45°.`;
+    ui.statusText.textContent = `Sector ${state.levelIndex + 1}: ${LEVELS[state.levelIndex].name} — Click/drag reflectors or press Q/E to tilt.`;
   }
 }
 
@@ -714,9 +718,11 @@ function update(dt) {
         spawnSparks(state.receiver.x, state.receiver.y, "#ffea00", 2);
       }
       if (state.receiver.charge >= 1) {
+        updateHUD();
         state.clearTimer += dt;
         if (state.clearTimer >= 0.45) {
-          setMode(GAME_STATE.LEVEL_CLEAR);
+          const isLast = state.levelIndex >= LEVELS.length - 1;
+          setMode(isLast ? GAME_STATE.VICTORY : GAME_STATE.LEVEL_CLEAR);
         }
       }
     } else {
