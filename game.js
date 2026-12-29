@@ -42,6 +42,7 @@ const LEVELS = [
       { x: 580, y: 430, w: 210, h: 16 },
       { x: 540, y: 250, w: 170, h: 16 },
     ],
+    surges: [], // Disabled in Level 1 tutorial
     mirrors: [
       { x: 640, y: 290, angle: 0 },
     ],
@@ -62,6 +63,9 @@ const LEVELS = [
       { x: 260, y: 340, w: 160, h: 16 },
       { x: 470, y: 410, w: 150, h: 16 },
       { x: 660, y: 320, w: 180, h: 16 },
+    ],
+    surges: [
+      { x: 400, y: FLOOR_Y - 14, w: 96, h: 14, period: 3.4, warnAt: 1.5, activeAt: 2.3, phase: 0.0 },
     ],
     mirrors: [
       { x: 480, y: 150, angle: 90 },
@@ -84,6 +88,10 @@ const LEVELS = [
       { x: 260, y: 320, w: 170, h: 16 },
       { x: 540, y: 390, w: 170, h: 16 },
       { x: 640, y: 270, w: 190, h: 16 },
+    ],
+    surges: [
+      { x: 270, y: FLOOR_Y - 14, w: 100, h: 14, period: 3.2, warnAt: 1.4, activeAt: 2.2, phase: 0.0 },
+      { x: 610, y: FLOOR_Y - 14, w: 110, h: 14, period: 3.2, warnAt: 1.4, activeAt: 2.2, phase: 1.6 },
     ],
     mirrors: [
       { x: 360, y: 440, angle: 90 },
@@ -108,6 +116,10 @@ const LEVELS = [
       { x: 250, y: 330, w: 120, h: 16 },
       { x: 640, y: 420, w: 190, h: 16 },
       { x: 660, y: 270, w: 170, h: 16 },
+    ],
+    surges: [
+      { x: 310, y: FLOOR_Y - 14, w: 110, h: 14, period: 3.0, warnAt: 1.3, activeAt: 2.0, phase: 0.0 },
+      { x: 520, y: FLOOR_Y - 14, w: 110, h: 14, period: 3.0, warnAt: 1.3, activeAt: 2.0, phase: 1.5 },
     ],
     mirrors: [
       { x: 780, y: 130, angle: 0 },
@@ -142,6 +154,7 @@ let state = {
   relays: [],
   walls: [],
   platforms: [],
+  surges: [],
   mirrors: [],
   clearTimer: 0,
   keys: { left: false, right: false, jump: false },
@@ -238,6 +251,7 @@ function loadLevel(index) {
   state.relays = def.relays.map((r) => ({ x: r.x, y: r.y, energized: false, pulse: Math.random() * Math.PI * 2 }));
   state.walls = def.walls.map((w) => ({ ...w }));
   state.platforms = (def.platforms || []).map((pl) => ({ ...pl }));
+  state.surges = (def.surges || []).map((sg) => ({ ...sg, timer: sg.phase || 0, mode: "idle" }));
   state.mirrors = def.mirrors.map((m) => ({
     x: m.x,
     y: m.y,
@@ -757,6 +771,44 @@ function update(dt) {
         return;
       }
     }
+
+    // Update electrical voltage surge hazards & check active collision
+    for (const sg of state.surges) {
+      sg.timer = (sg.timer + dt) % sg.period;
+      if (sg.timer >= sg.activeAt) {
+        sg.mode = "active";
+        if (Math.random() < 0.45) {
+          spawnSparks(
+            sg.x + Math.random() * sg.w,
+            sg.y + Math.random() * sg.h,
+            Math.random() < 0.5 ? "#00e5ff" : "#ffea00",
+            1
+          );
+        }
+        const p = state.player;
+        const pad = 3;
+        const hit =
+          p.x + pad < sg.x + sg.w &&
+          p.x + p.w - pad > sg.x &&
+          p.y + pad < sg.y + sg.h &&
+          p.y + p.h - pad > sg.y;
+        if (hit) {
+          spawnSparks(p.x + p.w / 2, p.y + p.h / 2, "#ffea00", 16);
+          spawnSparks(p.x + p.w / 2, p.y + p.h / 2, "#00e5ff", 12);
+          showOverlay(
+            "HIGH VOLTAGE SURGE",
+            "You contacted an active voltage surge. Wait for the warning cycle to clear or jump over it.",
+            "Restart"
+          );
+          state.mode = GAME_STATE.GAME_OVER;
+          return;
+        }
+      } else if (sg.timer >= sg.warnAt) {
+        sg.mode = "warning";
+      } else {
+        sg.mode = "idle";
+      }
+    }
   }
 
   // Update relay pulses
@@ -813,6 +865,7 @@ function render() {
   drawReceiver();
   drawMirrors();
   drawFloorDeck();
+  drawSurges();
   drawShadowEnemy();
   drawPlayer();
   drawSparks();
@@ -1601,6 +1654,78 @@ function drawFloorDeck() {
     ctx.stroke();
   }
   ctx.restore();
+}
+
+function drawSurges() {
+  for (const sg of state.surges) {
+    ctx.save();
+
+    // Metal emitter pylons on left & right ends
+    ctx.fillStyle = "#182136";
+    ctx.strokeStyle = sg.mode === "active" ? "#00e5ff" : sg.mode === "warning" ? "#ff9100" : "#3a4668";
+    ctx.lineWidth = 2;
+    ctx.fillRect(sg.x - 4, sg.y - 4, 8, sg.h + 4);
+    ctx.strokeRect(sg.x - 4, sg.y - 4, 8, sg.h + 4);
+    ctx.fillRect(sg.x + sg.w - 4, sg.y - 4, 8, sg.h + 4);
+    ctx.strokeRect(sg.x + sg.w - 4, sg.y - 4, 8, sg.h + 4);
+
+    if (sg.mode === "warning") {
+      // Flashing orange/yellow warning indicator
+      const blink = Math.sin(state.time * 24) > 0;
+      ctx.fillStyle = blink ? "rgba(255, 145, 0, 0.35)" : "rgba(255, 234, 0, 0.14)";
+      ctx.fillRect(sg.x, sg.y, sg.w, sg.h);
+
+      ctx.strokeStyle = "#ffea00";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(sg.x, sg.y + sg.h / 2);
+      ctx.lineTo(sg.x + sg.w, sg.y + sg.h / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.font = "700 10px 'Segoe UI', sans-serif";
+      ctx.fillStyle = blink ? "#ffea00" : "#ff9100";
+      ctx.textAlign = "center";
+      ctx.fillText("⚡ SURGE", sg.x + sg.w / 2, sg.y - 8);
+    } else if (sg.mode === "active") {
+      // Glowing electric danger bed
+      ctx.fillStyle = "rgba(0, 229, 255, 0.25)";
+      ctx.fillRect(sg.x, sg.y, sg.w, sg.h);
+
+      // Jagged animated electric arcs
+      const drawArc = (color, width, blur) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = blur;
+        ctx.beginPath();
+        const segs = 8;
+        for (let i = 0; i <= segs; i++) {
+          const px = sg.x + (sg.w * i) / segs;
+          const jitter = i === 0 || i === segs ? 0 : (Math.random() - 0.5) * 14;
+          const py = sg.y + sg.h / 2 + jitter;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      };
+
+      drawArc("#00e5ff", 5, 16);
+      drawArc("#ffea00", 2.2, 10);
+      drawArc("#ffffff", 1.1, 4);
+    } else {
+      // Idle dark rail
+      ctx.strokeStyle = "rgba(139, 150, 184, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sg.x, sg.y + sg.h / 2);
+      ctx.lineTo(sg.x + sg.w, sg.y + sg.h / 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
 }
 
 function drawShadowEnemy() {
