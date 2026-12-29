@@ -223,8 +223,12 @@ function setupCanvas() {
 
   ui = {
     levelDisplay: document.getElementById("levelDisplay"),
+    playerStatusDisplay: document.getElementById("playerStatusDisplay"),
     relayDisplay: document.getElementById("relayDisplay"),
     receiverDisplay: document.getElementById("receiverDisplay"),
+    angleDisplay: document.getElementById("angleDisplay"),
+    shadowDisplay: document.getElementById("shadowDisplay"),
+    surgeDisplay: document.getElementById("surgeDisplay"),
     movesDisplay: document.getElementById("movesDisplay"),
     statusText: document.getElementById("statusText"),
     resetBtn: document.getElementById("resetBtn"),
@@ -747,18 +751,82 @@ function updateHUD() {
   ui.relayDisplay.textContent = `${activeRelays} / ${state.relays.length}`;
   if (ui.receiverDisplay) {
     ui.receiverDisplay.textContent = `${activeReceivers} / ${totalReceivers}`;
+    ui.receiverDisplay.style.color = activeReceivers === totalReceivers ? "#76ff03" : "#ffea00";
   }
   ui.movesDisplay.textContent = String(state.moves);
 
+  // Player status
+  if (ui.playerStatusDisplay) {
+    if (state.mode === GAME_STATE.GAME_OVER) {
+      ui.playerStatusDisplay.textContent = "OFFLINE";
+      ui.playerStatusDisplay.style.color = "#ff4d6d";
+    } else if (state.mode === GAME_STATE.PAUSED) {
+      ui.playerStatusDisplay.textContent = "PAUSED";
+      ui.playerStatusDisplay.style.color = "#ffb300";
+    } else if (!state.player.grounded) {
+      ui.playerStatusDisplay.textContent = "AIRBORNE";
+      ui.playerStatusDisplay.style.color = "#00e5ff";
+    } else {
+      ui.playerStatusDisplay.textContent = "ONLINE";
+      ui.playerStatusDisplay.style.color = "#76ff03";
+    }
+  }
+
+  // Selected reflector angle
+  if (ui.angleDisplay) {
+    const idx = state.hoveredMirror >= 0 ? state.hoveredMirror : state.selectedMirror;
+    const m = state.mirrors[idx];
+    if (m) {
+      const normAngle = Math.round(((m.angle % 360) + 360) % 360);
+      ui.angleDisplay.textContent = `${normAngle}°`;
+      ui.angleDisplay.style.color = "#00e5ff";
+    } else {
+      ui.angleDisplay.textContent = "--";
+    }
+  }
+
+  // Shadow hazard status
+  if (ui.shadowDisplay) {
+    if (state.levelIndex === 0) {
+      ui.shadowDisplay.textContent = "OFFLINE";
+      ui.shadowDisplay.style.color = "#8b96b8";
+    } else if (getPlayerStateAtDelay(HISTORY_DELAY_SEC)) {
+      ui.shadowDisplay.textContent = "ACTIVE";
+      ui.shadowDisplay.style.color = "#c77dff";
+    } else {
+      ui.shadowDisplay.textContent = "ARMING";
+      ui.shadowDisplay.style.color = "#ff9100";
+    }
+  }
+
+  // Voltage surge warning status
+  if (ui.surgeDisplay) {
+    const hasActive = state.surges.some((s) => s.mode === "active");
+    const hasWarning = state.surges.some((s) => s.mode === "warning");
+    if (state.surges.length === 0) {
+      ui.surgeDisplay.textContent = "OFFLINE";
+      ui.surgeDisplay.style.color = "#8b96b8";
+    } else if (hasActive) {
+      ui.surgeDisplay.textContent = "ACTIVE!";
+      ui.surgeDisplay.style.color = "#ff4d6d";
+    } else if (hasWarning) {
+      ui.surgeDisplay.textContent = "WARNING";
+      ui.surgeDisplay.style.color = "#ffea00";
+    } else {
+      ui.surgeDisplay.textContent = "CLEAR";
+      ui.surgeDisplay.style.color = "#76ff03";
+    }
+  }
+
   if (state.receiverEnergized && !state.allRelaysEnergized) {
-    ui.statusText.textContent = "Receiver hit, but Shadow Relays are still offline! Route the beam through every relay.";
+    ui.statusText.textContent = "OBJECTIVE: Receiver hit, but Shadow Relays are still offline! Route the beam through every relay.";
   } else if (activeReceivers === totalReceivers) {
-    ui.statusText.textContent = "All solar receivers activated! Sector link complete.";
+    ui.statusText.textContent = "OBJECTIVE COMPLETE: All solar receivers activated!";
   } else if (state.allRelaysEnergized && state.receiverEnergized) {
     const charging = state.receivers.find((r) => r.energized);
-    ui.statusText.textContent = `Charging solar receiver: ${Math.round(((charging && charging.charge) || 0) * 100)}% (${activeReceivers}/${totalReceivers} online)`;
+    ui.statusText.textContent = `OBJECTIVE: Charging solar receiver (${Math.round(((charging && charging.charge) || 0) * 100)}%) — ${activeReceivers}/${totalReceivers} online`;
   } else {
-    ui.statusText.textContent = `Sector ${state.levelIndex + 1}: ${LEVELS[state.levelIndex].name} — Click/drag reflectors or press Q/E to tilt.`;
+    ui.statusText.textContent = `OBJECTIVE — Sector ${state.levelIndex + 1} (${LEVELS[state.levelIndex].name}): Energize all ${totalReceivers} solar receiver${totalReceivers === 1 ? "" : "s"}.`;
   }
 }
 
@@ -774,6 +842,7 @@ function update(dt) {
   if (state.mode === GAME_STATE.PLAYING) {
     updatePlayer(dt);
     recordPlayerHistory();
+    updateHUD();
 
     // Introduce the 3-second delayed shadow enemy starting after the Level 1 tutorial
     if (state.levelIndex > 0) {
