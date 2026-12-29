@@ -712,6 +712,17 @@ function update(dt) {
   if (state.mode === GAME_STATE.PLAYING) {
     updatePlayer(dt);
     recordPlayerHistory();
+
+    // Emit dark purple particles from the 3-second delayed shadow enemy
+    const shadow = getPlayerStateAtDelay(HISTORY_DELAY_SEC);
+    if (shadow && Math.random() < 0.38) {
+      spawnSparks(
+        shadow.x + state.player.w / 2 + (Math.random() - 0.5) * 14,
+        shadow.y + state.player.h / 2 + (Math.random() - 0.5) * 28,
+        Math.random() < 0.5 ? "#9d4edd" : "#5a189a",
+        1
+      );
+    }
   }
 
   // Update relay pulses
@@ -768,6 +779,7 @@ function render() {
   drawReceiver();
   drawMirrors();
   drawFloorDeck();
+  drawShadowEnemy();
   drawPlayer();
   drawSparks();
 }
@@ -1554,6 +1566,94 @@ function drawFloorDeck() {
     ctx.lineTo(x + 12, FLOOR_Y + 6);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+function drawShadowEnemy() {
+  const s = getPlayerStateAtDelay(HISTORY_DELAY_SEC);
+  if (!s) return;
+
+  const p = state.player;
+  const cx = s.x + p.w / 2;
+  const cy = s.y + p.h / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(s.facing, 1);
+
+  const bob = s.animState === "idle" ? Math.sin(s.animTime) * 1.4 : s.animState === "run" ? Math.abs(Math.sin(s.animTime)) * -3 : 0;
+  const legSwing = s.animState === "run" ? Math.sin(s.animTime) * 9 : s.animState === "jump" ? -5 : s.animState === "fall" ? 4 : 0;
+  const armSwing = s.animState === "run" ? -Math.sin(s.animTime) * 7 : s.animState === "jump" ? -6 : 0;
+
+  ctx.translate(0, bob);
+
+  // Dark purple aura haze
+  const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
+  aura.addColorStop(0, "rgba(157, 78, 221, 0.35)");
+  aura.addColorStop(0.6, "rgba(90, 24, 154, 0.16)");
+  aura.addColorStop(1, "rgba(16, 0, 43, 0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, 32, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Common dark shadow silhouette styling
+  ctx.fillStyle = "#090412";
+  ctx.strokeStyle = "#9d4edd";
+  ctx.shadowColor = "#9d4edd";
+  ctx.shadowBlur = 14;
+  ctx.lineCap = "round";
+
+  // Shadow pack
+  ctx.lineWidth = 1.6;
+  ctx.fillRect(-13, -10, 7, 17);
+  ctx.strokeRect(-13, -10, 7, 17);
+
+  // Back leg
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = "#3c096c";
+  ctx.beginPath();
+  ctx.moveTo(-2, 7);
+  ctx.lineTo(-2 - legSwing, 21);
+  ctx.stroke();
+
+  // Front leg
+  ctx.strokeStyle = "#7b2cbf";
+  ctx.beginPath();
+  ctx.moveTo(3, 7);
+  ctx.lineTo(3 + legSwing, 21);
+  ctx.stroke();
+
+  // Torso void body with dark purple glowing outline
+  ctx.fillStyle = "#0b0318";
+  ctx.strokeStyle = "#c77dff";
+  ctx.lineWidth = 2;
+  ctx.fillRect(-7, -10, 14, 19);
+  ctx.strokeRect(-7, -10, 14, 19);
+
+  // Arm
+  ctx.strokeStyle = "#7b2cbf";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(2, -5);
+  ctx.lineTo(5 + armSwing, 6);
+  ctx.stroke();
+
+  // Head silhouette
+  ctx.fillStyle = "#070210";
+  ctx.strokeStyle = "#c77dff";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, -17, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Glowing purple visor eye slit
+  ctx.fillStyle = "#e0aaff";
+  ctx.shadowColor = "#c77dff";
+  ctx.shadowBlur = 12;
+  ctx.fillRect(1, -20, 7, 4);
+
   ctx.restore();
 }
 
