@@ -23,6 +23,7 @@ const GAME_STATE = {
   PLAYING: "playing",
   PAUSED: "paused",
   LEVEL_CLEAR: "level_clear",
+  GAME_OVER: "game_over",
   VICTORY: "victory",
 };
 
@@ -287,6 +288,12 @@ function setMode(newMode) {
       `All required solar receivers activated in ${state.moves} move${state.moves === 1 ? "" : "s"}.`,
       "Continue"
     );
+  } else if (newMode === GAME_STATE.GAME_OVER) {
+    showOverlay(
+      "SHADOW CAUGHT YOU",
+      "Your trailing shadow closed the loop. Stay moving and outpace your 3-second echo.",
+      "Restart"
+    );
   } else if (newMode === GAME_STATE.VICTORY) {
     showOverlay(
       "VICTORY — GRID STABILIZED",
@@ -428,6 +435,9 @@ function setupInput() {
         setMode(GAME_STATE.PLAYING);
       } else if (state.mode === GAME_STATE.LEVEL_CLEAR) {
         advanceLevel();
+      } else if (state.mode === GAME_STATE.GAME_OVER) {
+        loadLevel(state.levelIndex);
+        setMode(GAME_STATE.PLAYING);
       } else if (state.mode === GAME_STATE.PAUSED) {
         setMode(GAME_STATE.PLAYING);
       }
@@ -448,7 +458,7 @@ function setupInput() {
         }
       }
     } else if (key === "r" || key === "R") {
-      if (state.mode === GAME_STATE.PLAYING || state.mode === GAME_STATE.PAUSED) {
+      if (state.mode === GAME_STATE.PLAYING || state.mode === GAME_STATE.PAUSED || state.mode === GAME_STATE.GAME_OVER) {
         loadLevel(state.levelIndex);
         setMode(GAME_STATE.PLAYING);
       }
@@ -463,6 +473,9 @@ function setupInput() {
         setMode(GAME_STATE.PLAYING);
       } else if (state.mode === GAME_STATE.LEVEL_CLEAR) {
         advanceLevel();
+      } else if (state.mode === GAME_STATE.GAME_OVER) {
+        loadLevel(state.levelIndex);
+        setMode(GAME_STATE.PLAYING);
       } else if (state.mode === GAME_STATE.PAUSED) {
         setMode(GAME_STATE.PLAYING);
       }
@@ -495,6 +508,9 @@ function setupInput() {
 
   ui.overlayBtn.addEventListener("click", () => {
     if (state.mode === GAME_STATE.MENU || state.mode === GAME_STATE.PAUSED) {
+      setMode(GAME_STATE.PLAYING);
+    } else if (state.mode === GAME_STATE.GAME_OVER) {
+      loadLevel(state.levelIndex);
       setMode(GAME_STATE.PLAYING);
     } else if (state.mode === GAME_STATE.LEVEL_CLEAR || state.mode === GAME_STATE.VICTORY) {
       advanceLevel();
@@ -713,15 +729,33 @@ function update(dt) {
     updatePlayer(dt);
     recordPlayerHistory();
 
-    // Emit dark purple particles from the 3-second delayed shadow enemy
+    // Emit dark purple particles from the 3-second delayed shadow enemy & check collision
     const shadow = getPlayerStateAtDelay(HISTORY_DELAY_SEC);
-    if (shadow && Math.random() < 0.38) {
-      spawnSparks(
-        shadow.x + state.player.w / 2 + (Math.random() - 0.5) * 14,
-        shadow.y + state.player.h / 2 + (Math.random() - 0.5) * 28,
-        Math.random() < 0.5 ? "#9d4edd" : "#5a189a",
-        1
-      );
+    if (shadow) {
+      if (Math.random() < 0.38) {
+        spawnSparks(
+          shadow.x + state.player.w / 2 + (Math.random() - 0.5) * 14,
+          shadow.y + state.player.h / 2 + (Math.random() - 0.5) * 28,
+          Math.random() < 0.5 ? "#9d4edd" : "#5a189a",
+          1
+        );
+      }
+
+      // Forgiving hitbox shrink so grazing edges feels fair
+      const p = state.player;
+      const pad = 4;
+      const overlaps =
+        p.x + pad < shadow.x + p.w - pad &&
+        p.x + p.w - pad > shadow.x + pad &&
+        p.y + pad < shadow.y + p.h - pad &&
+        p.y + p.h - pad > shadow.y + pad;
+
+      if (overlaps) {
+        spawnSparks(p.x + p.w / 2, p.y + p.h / 2, "#ff4d6d", 14);
+        spawnSparks(shadow.x + p.w / 2, shadow.y + p.h / 2, "#c77dff", 14);
+        setMode(GAME_STATE.GAME_OVER);
+        return;
+      }
     }
   }
 
