@@ -14,6 +14,7 @@ const MIRROR_HALF_LEN = 34;
 const NODE_RADIUS = 22;
 const RELAY_RADIUS = 18;
 const RECEIVER_RADIUS = 24;
+const FLOOR_Y = LOGICAL_HEIGHT - 44;
 
 const GAME_STATE = {
   MENU: "menu",
@@ -110,6 +111,27 @@ let state = {
   walls: [],
   mirrors: [],
   clearTimer: 0,
+  keys: { left: false, right: false, jump: false },
+  player: {
+    x: 90,
+    y: FLOOR_Y - 46,
+    w: 24,
+    h: 46,
+    vx: 0,
+    vy: 0,
+    ax: 0,
+    ay: 0,
+    accel: 1650,
+    maxSpeed: 280,
+    friction: 11,
+    gravity: 1380,
+    jumpForce: -560,
+    grounded: true,
+    coyoteTimer: 0,
+    facing: 1,
+    animTime: 0,
+    animState: "idle",
+  },
 };
 
 let lastTimestamp = 0;
@@ -171,6 +193,18 @@ function loadLevel(index) {
     angle: m.angle,
     targetAngle: m.angle,
   }));
+
+  // Reset futuristic technician
+  state.player.x = 90;
+  state.player.y = FLOOR_Y - state.player.h;
+  state.player.vx = 0;
+  state.player.vy = 0;
+  state.player.ax = 0;
+  state.player.ay = 0;
+  state.player.grounded = true;
+  state.player.coyoteTimer = 0;
+  state.player.facing = 1;
+  state.player.animState = "idle";
 
   recomputeBeams();
   updateHUD();
@@ -280,18 +314,37 @@ function setupInput() {
   });
 
   window.addEventListener("keydown", (evt) => {
-    if (evt.key === "r" || evt.key === "R") {
+    const key = evt.key;
+    if (key === "a" || key === "A" || key === "ArrowLeft") {
+      state.keys.left = true;
+    } else if (key === "d" || key === "D" || key === "ArrowRight") {
+      state.keys.right = true;
+    } else if (key === "w" || key === "W" || key === "ArrowUp") {
+      state.keys.jump = true;
+      evt.preventDefault();
+    } else if (key === " ") {
+      if (state.mode === GAME_STATE.PLAYING) {
+        state.keys.jump = true;
+        evt.preventDefault();
+      } else if (state.mode === GAME_STATE.MENU) {
+        setMode(GAME_STATE.PLAYING);
+      } else if (state.mode === GAME_STATE.LEVEL_CLEAR) {
+        advanceLevel();
+      } else if (state.mode === GAME_STATE.PAUSED) {
+        setMode(GAME_STATE.PLAYING);
+      }
+    } else if (key === "r" || key === "R") {
       if (state.mode === GAME_STATE.PLAYING || state.mode === GAME_STATE.PAUSED) {
         loadLevel(state.levelIndex);
         setMode(GAME_STATE.PLAYING);
       }
-    } else if (evt.key === "p" || evt.key === "P") {
+    } else if (key === "p" || key === "P") {
       if (state.mode === GAME_STATE.PLAYING) {
         setMode(GAME_STATE.PAUSED);
       } else if (state.mode === GAME_STATE.PAUSED) {
         setMode(GAME_STATE.PLAYING);
       }
-    } else if (evt.key === "Enter" || evt.key === " ") {
+    } else if (key === "Enter") {
       if (state.mode === GAME_STATE.MENU) {
         setMode(GAME_STATE.PLAYING);
       } else if (state.mode === GAME_STATE.LEVEL_CLEAR) {
@@ -299,6 +352,17 @@ function setupInput() {
       } else if (state.mode === GAME_STATE.PAUSED) {
         setMode(GAME_STATE.PLAYING);
       }
+    }
+  });
+
+  window.addEventListener("keyup", (evt) => {
+    const key = evt.key;
+    if (key === "a" || key === "A" || key === "ArrowLeft") {
+      state.keys.left = false;
+    } else if (key === "d" || key === "D" || key === "ArrowRight") {
+      state.keys.right = false;
+    } else if (key === "w" || key === "W" || key === "ArrowUp" || key === " ") {
+      state.keys.jump = false;
     }
   });
 
@@ -524,6 +588,11 @@ function update(dt) {
 
   if (state.mode === GAME_STATE.PAUSED) return;
 
+  // Update player technician
+  if (state.mode === GAME_STATE.PLAYING) {
+    updatePlayer(dt);
+  }
+
   // Update relay pulses
   for (const r of state.relays) {
     r.pulse += dt * (r.energized ? 6 : 2.5);
@@ -568,6 +637,8 @@ function render() {
   drawEmitter();
   drawReceiver();
   drawMirrors();
+  drawFloorDeck();
+  drawPlayer();
   drawSparks();
 }
 
@@ -1000,6 +1071,239 @@ function drawMirrors() {
 
     ctx.restore();
   }
+}
+
+// ---------------------------------------------------------------------------
+// Player Technician Physics & Animation
+// ---------------------------------------------------------------------------
+function updatePlayer(dt) {
+  const p = state.player;
+  const moveInput = (state.keys.right ? 1 : 0) - (state.keys.left ? 1 : 0);
+
+  // Horizontal acceleration & smooth damping
+  if (moveInput !== 0) {
+    p.ax = moveInput * p.accel;
+    p.vx += p.ax * dt;
+    p.facing = moveInput;
+  } else {
+    p.ax = 0;
+    const damp = Math.exp(-p.friction * dt);
+    p.vx *= damp;
+    if (Math.abs(p.vx) < 4) p.vx = 0;
+  }
+
+  // Clamp horizontal speed
+  p.vx = Math.max(-p.maxSpeed, Math.min(p.maxSpeed, p.vx));
+
+  // Coyote time for responsive jumping
+  if (p.grounded) {
+    p.coyoteTimer = 0.1;
+  } else {
+    p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
+  }
+
+  // Jump
+  if (state.keys.jump && p.coyoteTimer > 0) {
+    p.vy = p.jumpForce;
+    p.grounded = false;
+    p.coyoteTimer = 0;
+    spawnSparks(p.x + p.w / 2, p.y + p.h, "#00e5ff", 7);
+  }
+
+  // Gravity
+  p.ay = p.gravity;
+  p.vy += p.ay * dt;
+
+  // Integrate horizontal position & clamp to substation bounds
+  p.x += p.vx * dt;
+  const minX = 24;
+  const maxX = LOGICAL_WIDTH - 24 - p.w;
+  if (p.x < minX) {
+    p.x = minX;
+    p.vx = 0;
+  } else if (p.x > maxX) {
+    p.x = maxX;
+    p.vx = 0;
+  }
+
+  // Integrate vertical position & resolve floor / bulkhead collisions
+  const prevBottom = p.y + p.h;
+  p.y += p.vy * dt;
+  let onSurface = false;
+
+  // Land on top of industrial bulkhead walls
+  if (p.vy >= 0) {
+    for (const w of state.walls) {
+      const withinX = p.x + p.w > w.x + 2 && p.x < w.x + w.w - 2;
+      if (withinX && prevBottom <= w.y + 8 && p.y + p.h >= w.y) {
+        if (!p.grounded && p.vy > 180) {
+          spawnSparks(p.x + p.w / 2, w.y, "#ff9100", 5);
+        }
+        p.y = w.y - p.h;
+        p.vy = 0;
+        onSurface = true;
+      }
+    }
+  }
+
+  // Substation floor deck
+  if (p.y + p.h >= FLOOR_Y) {
+    if (!p.grounded && p.vy > 180) {
+      spawnSparks(p.x + p.w / 2, FLOOR_Y, "#b388ff", 6);
+    }
+    p.y = FLOOR_Y - p.h;
+    p.vy = 0;
+    onSurface = true;
+  }
+
+  p.grounded = onSurface;
+
+  // Animation state & timer
+  if (!p.grounded) {
+    p.animState = p.vy < 0 ? "jump" : "fall";
+    p.animTime += dt * 4;
+  } else if (Math.abs(p.vx) > 20) {
+    p.animState = "run";
+    p.animTime += dt * (4 + (Math.abs(p.vx) / p.maxSpeed) * 8);
+  } else {
+    p.animState = "idle";
+    p.animTime += dt * 2.5;
+  }
+}
+
+function drawFloorDeck() {
+  ctx.save();
+  // Dark metallic catwalk deck
+  ctx.fillStyle = "#0b0f1b";
+  ctx.fillRect(10, FLOOR_Y, LOGICAL_WIDTH - 20, LOGICAL_HEIGHT - FLOOR_Y - 10);
+
+  // Glowing top rail line (neon blue + orange trim)
+  ctx.strokeStyle = "#00e5ff";
+  ctx.lineWidth = 2;
+  ctx.shadowColor = "#00e5ff";
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.moveTo(12, FLOOR_Y);
+  ctx.lineTo(LOGICAL_WIDTH - 12, FLOOR_Y);
+  ctx.stroke();
+
+  // Grate ticks along deck
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(255, 145, 0, 0.28)";
+  ctx.lineWidth = 2;
+  for (let x = 28; x < LOGICAL_WIDTH - 28; x += 28) {
+    ctx.beginPath();
+    ctx.moveTo(x, FLOOR_Y + 6);
+    ctx.lineTo(x + 12, FLOOR_Y + 6);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawPlayer() {
+  const p = state.player;
+  const cx = p.x + p.w / 2;
+  const cy = p.y + p.h / 2;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(p.facing, 1);
+
+  const bob = p.animState === "idle" ? Math.sin(p.animTime) * 1.4 : p.animState === "run" ? Math.abs(Math.sin(p.animTime)) * -3 : 0;
+  const legSwing = p.animState === "run" ? Math.sin(p.animTime) * 9 : p.animState === "jump" ? -5 : p.animState === "fall" ? 4 : 0;
+  const armSwing = p.animState === "run" ? -Math.sin(p.animTime) * 7 : p.animState === "jump" ? -6 : 0;
+
+  ctx.translate(0, bob);
+
+  // Ground shadow
+  if (p.grounded) {
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.beginPath();
+    ctx.ellipse(0, p.h / 2 - bob, 14, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Power backpack (purple exo-pack with neon thruster)
+  ctx.fillStyle = "#221b3d";
+  ctx.strokeStyle = "#b388ff";
+  ctx.lineWidth = 1.6;
+  ctx.fillRect(-13, -10, 7, 17);
+  ctx.strokeRect(-13, -10, 7, 17);
+
+  if (p.animState === "jump") {
+    ctx.fillStyle = "#ffea00";
+    ctx.shadowColor = "#ff9100";
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(-12, 7);
+    ctx.lineTo(-7, 7);
+    ctx.lineTo(-9.5, 16 + Math.random() * 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // Back leg
+  ctx.strokeStyle = "#364463";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-2, 7);
+  ctx.lineTo(-2 - legSwing, 21);
+  ctx.stroke();
+
+  // Front leg
+  ctx.strokeStyle = "#5c7099";
+  ctx.beginPath();
+  ctx.moveTo(3, 7);
+  ctx.lineTo(3 + legSwing, 21);
+  ctx.stroke();
+
+  // Glowing boots
+  ctx.fillStyle = "#00e5ff";
+  ctx.fillRect(-4 - legSwing, 19, 6, 4);
+  ctx.fillRect(1 + legSwing, 19, 6, 4);
+
+  // Torso armor
+  ctx.fillStyle = "#182136";
+  ctx.strokeStyle = "#00e5ff";
+  ctx.lineWidth = 1.8;
+  ctx.fillRect(-7, -10, 14, 19);
+  ctx.strokeRect(-7, -10, 14, 19);
+
+  // Chest energy core
+  ctx.fillStyle = "#ffea00";
+  ctx.fillRect(-1, -4, 4, 4);
+
+  // Orange shoulder pad
+  ctx.fillStyle = "#ff9100";
+  ctx.fillRect(-6, -11, 12, 4);
+
+  // Arm
+  ctx.strokeStyle = "#8aa0cc";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(2, -5);
+  ctx.lineTo(5 + armSwing, 6);
+  ctx.stroke();
+
+  // Helmet
+  ctx.fillStyle = "#111728";
+  ctx.strokeStyle = "#b388ff";
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(0, -17, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Neon blue visor
+  ctx.fillStyle = "#00e5ff";
+  ctx.shadowColor = "#00e5ff";
+  ctx.shadowBlur = 10;
+  ctx.fillRect(1, -20, 7, 5);
+  ctx.shadowBlur = 0;
+
+  ctx.restore();
 }
 
 function drawSparks() {
