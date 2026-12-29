@@ -557,14 +557,11 @@ function update(dt) {
 }
 
 // ---------------------------------------------------------------------------
-// Render
+// Render — Futuristic Electrical Substation Environment
 // ---------------------------------------------------------------------------
 function render() {
-  // Background
-  ctx.fillStyle = "#060a10";
-  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-  drawGrid();
+  drawSubstationBackground();
+  drawRelayTrenches();
   drawWalls();
   drawBeams();
   drawRelays();
@@ -574,49 +571,181 @@ function render() {
   drawSparks();
 }
 
-function drawGrid() {
-  ctx.save();
-  ctx.strokeStyle = "rgba(40, 72, 110, 0.22)";
-  ctx.lineWidth = 1;
+function drawSubstationBackground() {
+  // Deep dark industrial steel gradient
+  const bgGrad = ctx.createRadialGradient(
+    LOGICAL_WIDTH * 0.5,
+    LOGICAL_HEIGHT * 0.45,
+    60,
+    LOGICAL_WIDTH * 0.5,
+    LOGICAL_HEIGHT * 0.5,
+    LOGICAL_WIDTH * 0.7
+  );
+  bgGrad.addColorStop(0, "#121526");
+  bgGrad.addColorStop(0.55, "#090d16");
+  bgGrad.addColorStop(1, "#04060b");
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-  const step = 40;
-  for (let x = 0; x <= LOGICAL_WIDTH; x += step) {
+  ctx.save();
+
+  // Industrial floor plate seams
+  const plateW = 80;
+  const plateH = 80;
+  ctx.strokeStyle = "rgba(139, 150, 184, 0.12)";
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= LOGICAL_WIDTH; x += plateW) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, LOGICAL_HEIGHT);
     ctx.stroke();
   }
-  for (let y = 0; y <= LOGICAL_HEIGHT; y += step) {
+  for (let y = 0; y <= LOGICAL_HEIGHT; y += plateH) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(LOGICAL_WIDTH, y);
     ctx.stroke();
   }
+
+  // Subtle corner rivets on floor plates
+  ctx.fillStyle = "rgba(179, 136, 255, 0.18)";
+  for (let x = 8; x < LOGICAL_WIDTH; x += plateW) {
+    for (let y = 8; y < LOGICAL_HEIGHT; y += plateH) {
+      ctx.fillRect(x, y, 2, 2);
+      ctx.fillRect(x + plateW - 18, y, 2, 2);
+    }
+  }
+
+  // Perimeter glowing plasma conduit rails (neon blue + purple)
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(0, 229, 255, 0.35)";
+  ctx.shadowColor = "#00e5ff";
+  ctx.shadowBlur = 10;
+  ctx.strokeRect(10, 10, LOGICAL_WIDTH - 20, LOGICAL_HEIGHT - 20);
+
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(179, 136, 255, 0.45)";
+  ctx.shadowColor = "#b388ff";
+  ctx.shadowBlur = 8;
+  ctx.strokeRect(18, 18, LOGICAL_WIDTH - 36, LOGICAL_HEIGHT - 36);
+
+  // Subtle ambient orange/purple substation glow pools
+  const glowA = ctx.createRadialGradient(state.emitter.x, state.emitter.y, 10, state.emitter.x, state.emitter.y, 150);
+  glowA.addColorStop(0, "rgba(0, 229, 255, 0.12)");
+  glowA.addColorStop(1, "rgba(0, 229, 255, 0)");
+  ctx.fillStyle = glowA;
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  const glowB = ctx.createRadialGradient(state.receiver.x, state.receiver.y, 10, state.receiver.x, state.receiver.y, 160);
+  glowB.addColorStop(0, "rgba(255, 145, 0, 0.11)");
+  glowB.addColorStop(1, "rgba(255, 145, 0, 0)");
+  ctx.fillStyle = glowB;
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+
+  ctx.restore();
+}
+
+function drawRelayTrenches() {
+  ctx.save();
+
+  // Horizontal & vertical metallic trench channels through key substation nodes
+  const drawTrench = (x1, y1, x2, y2, energized) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) return;
+
+    ctx.save();
+    ctx.translate(x1, y1);
+    ctx.rotate(Math.atan2(dy, dx));
+
+    // Recessed dark trench bed
+    ctx.fillStyle = "#06080f";
+    ctx.fillRect(0, -11, len, 22);
+
+    // Metallic bevel edges
+    ctx.strokeStyle = "#2b3550";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -11);
+    ctx.lineTo(len, -11);
+    ctx.moveTo(0, 11);
+    ctx.lineTo(len, 11);
+    ctx.stroke();
+
+    // Inner grating slats
+    ctx.strokeStyle = energized ? "rgba(255, 234, 0, 0.28)" : "rgba(179, 136, 255, 0.14)";
+    ctx.lineWidth = 1;
+    for (let x = 8; x < len; x += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x, -9);
+      ctx.lineTo(x, 9);
+      ctx.stroke();
+    }
+
+    // Center plasma conduit line inside trench
+    ctx.strokeStyle = energized ? "rgba(255, 145, 0, 0.55)" : "rgba(0, 229, 255, 0.16)";
+    ctx.lineWidth = energized ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(len, 0);
+    ctx.stroke();
+
+    ctx.restore();
+  };
+
+  // Connect emitter to relays and relays to receiver with metallic trenches
+  let prev = state.emitter;
+  for (const r of state.relays) {
+    drawTrench(prev.x, prev.y, r.x, r.y, r.energized);
+    prev = r;
+  }
+  drawTrench(prev.x, prev.y, state.receiver.x, state.receiver.y, state.receiver.energized && state.allRelaysEnergized);
+
   ctx.restore();
 }
 
 function drawWalls() {
   ctx.save();
   for (const w of state.walls) {
-    // Shadow cast feel
-    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-    ctx.fillRect(w.x + 6, w.y + 6, w.w, w.h);
+    // Deep cast shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.fillRect(w.x + 8, w.y + 8, w.w, w.h);
 
-    ctx.fillStyle = "#162131";
+    // Industrial bulkhead metal gradient
+    const wallGrad = ctx.createLinearGradient(w.x, w.y, w.x + w.w, w.y + w.h);
+    wallGrad.addColorStop(0, "#1c2235");
+    wallGrad.addColorStop(0.5, "#121726");
+    wallGrad.addColorStop(1, "#0d111d");
+    ctx.fillStyle = wallGrad;
     ctx.fillRect(w.x, w.y, w.w, w.h);
-    ctx.strokeStyle = "#2d4361";
+
+    // Steel border with subtle purple/orange trim
+    ctx.strokeStyle = "#3a4668";
     ctx.lineWidth = 2;
     ctx.strokeRect(w.x, w.y, w.w, w.h);
 
-    // Subtle hazard hatch lines
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
-    ctx.lineWidth = 1;
+    // Diagonal orange/yellow substation hazard stripes along edges
+    ctx.save();
     ctx.beginPath();
-    for (let x = w.x + 8; x < w.x + w.w; x += 12) {
-      ctx.moveTo(x, w.y);
-      ctx.lineTo(x, w.y + w.h);
+    ctx.rect(w.x + 2, w.y + 2, w.w - 4, w.h - 4);
+    ctx.clip();
+    ctx.strokeStyle = "rgba(255, 145, 0, 0.22)";
+    ctx.lineWidth = 4;
+    for (let i = -w.h; i < w.w + w.h; i += 16) {
+      ctx.beginPath();
+      ctx.moveTo(w.x + i, w.y);
+      ctx.lineTo(w.x + i - 14, w.y + w.h);
+      ctx.stroke();
     }
-    ctx.stroke();
+    ctx.restore();
+
+    // Glowing corner bolts
+    ctx.fillStyle = "#ff9100";
+    ctx.fillRect(w.x + 3, w.y + 3, 3, 3);
+    ctx.fillRect(w.x + w.w - 6, w.y + 3, 3, 3);
+    ctx.fillRect(w.x + 3, w.y + w.h - 6, 3, 3);
+    ctx.fillRect(w.x + w.w - 6, w.y + w.h - 6, 3, 3);
   }
   ctx.restore();
 }
@@ -624,16 +753,18 @@ function drawWalls() {
 function drawBeams() {
   if (state.beamSegments.length === 0) return;
 
-  const color = state.receiverEnergized && state.allRelaysEnergized ? "#76ff03" : "#00e5ff";
-  const flicker = 0.85 + Math.sin(state.time * 18) * 0.15;
+  const isComplete = state.receiverEnergized && state.allRelaysEnergized;
+  const outerColor = isComplete ? "#ffea00" : "#b388ff";
+  const midColor = isComplete ? "#ff9100" : "#00e5ff";
+  const flicker = 0.88 + Math.sin(state.time * 20) * 0.12;
 
   ctx.save();
   ctx.lineCap = "round";
 
-  // Outer glow
-  ctx.strokeStyle = color;
-  ctx.globalAlpha = 0.22 * flicker;
-  ctx.lineWidth = 14;
+  // Wide purple / yellow aura
+  ctx.strokeStyle = outerColor;
+  ctx.globalAlpha = 0.24 * flicker;
+  ctx.lineWidth = 18;
   ctx.beginPath();
   for (const seg of state.beamSegments) {
     ctx.moveTo(seg.x1, seg.y1);
@@ -641,25 +772,27 @@ function drawBeams() {
   }
   ctx.stroke();
 
-  // Mid glow
-  ctx.globalAlpha = 0.55 * flicker;
-  ctx.lineWidth = 6;
+  // Mid neon blue / orange conduit sheath
+  ctx.strokeStyle = midColor;
+  ctx.globalAlpha = 0.65 * flicker;
+  ctx.lineWidth = 7;
   ctx.stroke();
 
-  // Core beam
+  // Hot white-yellow / white-cyan core
   ctx.globalAlpha = 1;
-  ctx.strokeStyle = "#eaffff";
-  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = isComplete ? "#fffde7" : "#e6fbff";
+  ctx.lineWidth = 2.6;
   ctx.stroke();
 
-  // Impact glow at final point
+  // Impact flare at final hit point
   const last = state.beamSegments[state.beamSegments.length - 1];
-  const grad = ctx.createRadialGradient(last.x2, last.y2, 1, last.x2, last.y2, 14);
-  grad.addColorStop(0, color);
-  grad.addColorStop(1, "rgba(0, 229, 255, 0)");
+  const grad = ctx.createRadialGradient(last.x2, last.y2, 1, last.x2, last.y2, 18);
+  grad.addColorStop(0, isComplete ? "#ffea00" : "#00e5ff");
+  grad.addColorStop(0.5, isComplete ? "rgba(255, 145, 0, 0.55)" : "rgba(179, 136, 255, 0.5)");
+  grad.addColorStop(1, "rgba(0, 0, 0, 0)");
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.arc(last.x2, last.y2, 14, 0, Math.PI * 2);
+  ctx.arc(last.x2, last.y2, 18, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -670,28 +803,37 @@ function drawEmitter() {
   ctx.save();
   ctx.translate(e.x, e.y);
 
-  // Outer housing
-  ctx.fillStyle = "#102033";
-  ctx.strokeStyle = "#00e5ff";
+  // Heavy industrial octagonal base
+  ctx.fillStyle = "#101626";
+  ctx.strokeStyle = "#b388ff";
   ctx.lineWidth = 2.5;
+  ctx.shadowColor = "#b388ff";
+  ctx.shadowBlur = 10;
   ctx.beginPath();
-  ctx.arc(0, 0, NODE_RADIUS, 0, Math.PI * 2);
+  ctx.arc(0, 0, NODE_RADIUS + 4, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Inner plasma core
-  const pulse = 8 + Math.sin(state.time * 6) * 1.5;
-  ctx.fillStyle = "#00e5ff";
+  // Inner neon blue emitter ring
+  ctx.strokeStyle = "#00e5ff";
+  ctx.lineWidth = 2;
   ctx.shadowColor = "#00e5ff";
-  ctx.shadowBlur = 16;
+  ctx.shadowBlur = 14;
+  ctx.beginPath();
+  ctx.arc(0, 0, NODE_RADIUS - 3, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Pulsing plasma core
+  const pulse = 8 + Math.sin(state.time * 7) * 1.8;
+  ctx.fillStyle = "#00e5ff";
   ctx.beginPath();
   ctx.arc(0, 0, pulse, 0, Math.PI * 2);
   ctx.fill();
 
   // Direction nozzle
   ctx.rotate((e.dir * Math.PI) / 180);
-  ctx.fillStyle = "#e6faff";
-  ctx.fillRect(NODE_RADIUS - 6, -4, 10, 8);
+  ctx.fillStyle = "#ffea00";
+  ctx.fillRect(NODE_RADIUS - 5, -4, 12, 8);
 
   ctx.restore();
 }
@@ -702,16 +844,26 @@ function drawRelays() {
     ctx.translate(r.x, r.y);
 
     const active = r.energized;
-    const color = active ? "#76ff03" : "#ffb300";
-    const glowSize = active ? 18 : 8;
+    const color = active ? "#ffea00" : "#ff9100";
+    const ringColor = active ? "#00e5ff" : "#b388ff";
 
+    // Outer recessed collar
+    ctx.fillStyle = "#0b0f1b";
+    ctx.strokeStyle = ringColor;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = ringColor;
+    ctx.shadowBlur = active ? 14 : 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, RELAY_RADIUS + 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Diamond Shadow Relay node
     ctx.strokeStyle = color;
     ctx.lineWidth = 2.5;
     ctx.shadowColor = color;
-    ctx.shadowBlur = glowSize;
-    ctx.fillStyle = active ? "rgba(118, 255, 3, 0.16)" : "rgba(255, 179, 0, 0.1)";
-
-    // Diamond shape for Shadow Relay
+    ctx.shadowBlur = active ? 18 : 8;
+    ctx.fillStyle = active ? "rgba(255, 234, 0, 0.22)" : "rgba(255, 145, 0, 0.12)";
     ctx.beginPath();
     ctx.moveTo(0, -RELAY_RADIUS);
     ctx.lineTo(RELAY_RADIUS, 0);
@@ -721,9 +873,9 @@ function drawRelays() {
     ctx.fill();
     ctx.stroke();
 
-    // Inner dot
+    // Inner core
     ctx.fillStyle = color;
-    const dotR = active ? 5 + Math.sin(r.pulse) * 1.5 : 4;
+    const dotR = active ? 5.5 + Math.sin(r.pulse) * 1.5 : 4;
     ctx.beginPath();
     ctx.arc(0, 0, dotR, 0, Math.PI * 2);
     ctx.fill();
@@ -735,31 +887,53 @@ function drawRelays() {
 function drawReceiver() {
   const rec = state.receiver;
   const fullyActive = rec.energized && state.allRelaysEnergized;
-  const color = fullyActive ? "#76ff03" : rec.energized ? "#ffb300" : "#5e7a99";
+  const color = fullyActive ? "#ffea00" : rec.energized ? "#ff9100" : "#b388ff";
 
   ctx.save();
   ctx.translate(rec.x, rec.y);
 
-  // Outer ring
+  // Solar receiver outer collector petals
+  const petalCount = 8;
+  for (let i = 0; i < petalCount; i++) {
+    ctx.save();
+    ctx.rotate((i * Math.PI * 2) / petalCount + state.time * (fullyActive ? 0.5 : 0.1));
+    ctx.fillStyle = fullyActive ? "rgba(255, 234, 0, 0.25)" : "rgba(255, 145, 0, 0.12)";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.rect(-5, RECEIVER_RADIUS - 2, 10, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Main solar receiver dish
   ctx.strokeStyle = color;
   ctx.lineWidth = 3;
   ctx.shadowColor = color;
-  ctx.shadowBlur = fullyActive ? 24 : rec.energized ? 12 : 4;
-  ctx.fillStyle = fullyActive ? "rgba(118, 255, 3, 0.15)" : "#0d1624";
+  ctx.shadowBlur = fullyActive ? 26 : rec.energized ? 14 : 6;
+  ctx.fillStyle = fullyActive ? "rgba(255, 234, 0, 0.2)" : "#0d1220";
   ctx.beginPath();
   ctx.arc(0, 0, RECEIVER_RADIUS, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Inner spinning arcs
-  ctx.rotate(state.time * (fullyActive ? 2.5 : 0.8));
-  ctx.lineWidth = 2;
+  // Inner spinning collector arcs
+  ctx.rotate(state.time * (fullyActive ? 2.8 : 0.9));
+  ctx.strokeStyle = fullyActive ? "#00e5ff" : "#ff9100";
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.arc(0, 0, RECEIVER_RADIUS - 8, 0, Math.PI * 0.7);
+  ctx.arc(0, 0, RECEIVER_RADIUS - 8, 0, Math.PI * 0.72);
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(0, 0, RECEIVER_RADIUS - 8, Math.PI, Math.PI * 1.7);
+  ctx.arc(0, 0, RECEIVER_RADIUS - 8, Math.PI, Math.PI * 1.72);
   ctx.stroke();
+
+  // Center core
+  ctx.fillStyle = fullyActive ? "#ffea00" : color;
+  ctx.beginPath();
+  ctx.arc(0, 0, 5, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.restore();
 }
@@ -768,47 +942,59 @@ function drawMirrors() {
   for (let i = 0; i < state.mirrors.length; i++) {
     const m = state.mirrors[i];
     const isHovered = i === state.hoveredMirror && state.mode === GAME_STATE.PLAYING;
-    const ep = getMirrorEndpoints(m);
+    const rad = (m.angle * Math.PI) / 180;
 
     ctx.save();
+    ctx.translate(m.x, m.y);
 
-    // Hover ring
+    // Hover targeting ring
     if (isHovered) {
-      ctx.strokeStyle = "rgba(0, 229, 255, 0.35)";
+      ctx.strokeStyle = "rgba(0, 229, 255, 0.45)";
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
-      ctx.arc(m.x, m.y, MIRROR_HALF_LEN + 6, 0, Math.PI * 2);
+      ctx.arc(0, 0, MIRROR_HALF_LEN + 7, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     }
 
-    // Mirror frame
-    ctx.strokeStyle = isHovered ? "#18ffff" : "#80d8ff";
-    ctx.lineWidth = 7;
+    // Rotate into mirror local space (angle 0 = horizontal)
+    ctx.rotate(-rad);
+
+    // Parabolic reflector housing (curved metallic dish backing)
+    ctx.strokeStyle = isHovered ? "#ff9100" : "#4b597d";
+    ctx.lineWidth = 8;
     ctx.lineCap = "round";
-    ctx.shadowColor = "#00e5ff";
-    ctx.shadowBlur = isHovered ? 16 : 8;
     ctx.beginPath();
-    ctx.moveTo(ep.x1, ep.y1);
-    ctx.lineTo(ep.x2, ep.y2);
+    ctx.moveTo(-MIRROR_HALF_LEN, 0);
+    ctx.quadraticCurveTo(0, 13, MIRROR_HALF_LEN, 0);
     ctx.stroke();
 
-    // Reflective glass core
-    ctx.strokeStyle = "#f0fdff";
-    ctx.lineWidth = 2.5;
+    // Inner parabolic reflective surface (neon blue + purple glow)
+    ctx.strokeStyle = isHovered ? "#ffea00" : "#00e5ff";
+    ctx.lineWidth = 3.5;
+    ctx.shadowColor = isHovered ? "#ffea00" : "#b388ff";
+    ctx.shadowBlur = isHovered ? 18 : 10;
     ctx.beginPath();
-    ctx.moveTo(ep.x1, ep.y1);
-    ctx.lineTo(ep.x2, ep.y2);
+    ctx.moveTo(-MIRROR_HALF_LEN, 0);
+    ctx.quadraticCurveTo(0, 10, MIRROR_HALF_LEN, 0);
     ctx.stroke();
 
-    // Pivot hub
-    ctx.fillStyle = "#0b1422";
-    ctx.strokeStyle = isHovered ? "#18ffff" : "#4ea8de";
-    ctx.lineWidth = 2;
+    // Bright reflective highlight
+    ctx.strokeStyle = "#f2fbff";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-MIRROR_HALF_LEN + 3, 0);
+    ctx.lineTo(MIRROR_HALF_LEN - 3, 0);
+    ctx.stroke();
+
+    // Pivot mount hub
     ctx.shadowBlur = 0;
+    ctx.fillStyle = "#101626";
+    ctx.strokeStyle = isHovered ? "#ff9100" : "#b388ff";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(m.x, m.y, 5, 0, Math.PI * 2);
+    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 

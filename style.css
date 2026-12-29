@@ -1,13 +1,15 @@
 :root {
-  --bg: #070b12;
-  --panel: #0d1522;
-  --panel-border: #1e2d45;
-  --text: #e6f2ff;
-  --muted: #7f97b3;
+  --bg: #05070d;
+  --panel: #0b101b;
+  --panel-border: #252b47;
+  --text: #eef4ff;
+  --muted: #8b96b8;
   --plasma: #00e5ff;
-  --plasma-dim: rgba(0, 229, 255, 0.22);
-  --relay: #ffb300;
-  --relay-active: #76ff03;
+  --purple: #b388ff;
+  --orange: #ff9100;
+  --yellow: #ffea00;
+  --relay: #ff9100;
+  --relay-active: #ffea00;
   --danger: #ff4d6d;
 }
 
