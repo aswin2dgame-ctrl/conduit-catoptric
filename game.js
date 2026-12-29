@@ -48,28 +48,40 @@ const LEVELS = [
     ],
   },
   {
-    name: "Relay Bridge",
-    emitter: { x: 140, y: 150, dir: 0 },
-    receiver: { x: 800, y: 420 },
+    name: "Relay Trench",
+    emitter: { x: 110, y: 150, dir: 0 },
+    receiver: { x: 820, y: 150 },
+    receivers: [
+      { x: 820, y: 150 },
+      { x: 820, y: 410 },
+    ],
     relays: [
-      { x: 480, y: 280 },
+      { x: 460, y: 150 },
+      { x: 460, y: 410 },
     ],
     walls: [
-      { x: 320, y: 360, w: 30, h: 140 },
-      { x: 630, y: 80, w: 30, h: 150 },
+      { x: 300, y: 245, w: 30, h: 120 },
+      { x: 610, y: 245, w: 30, h: 120 },
     ],
     platforms: [
-      { x: 100, y: 430, w: 170, h: 16 },
-      { x: 260, y: 340, w: 160, h: 16 },
-      { x: 470, y: 410, w: 150, h: 16 },
-      { x: 660, y: 320, w: 180, h: 16 },
+      // Upper split lane
+      { x: 130, y: 225, w: 200, h: 16 },
+      { x: 400, y: 225, w: 180, h: 16 },
+      { x: 660, y: 225, w: 190, h: 16 },
+      // Lower split lane
+      { x: 130, y: 415, w: 200, h: 16 },
+      { x: 400, y: 415, w: 180, h: 16 },
+      { x: 660, y: 415, w: 190, h: 16 },
     ],
     surges: [
-      { x: 400, y: FLOOR_Y - 14, w: 96, h: 14, period: 3.4, warnAt: 1.5, activeAt: 2.3, phase: 0.0 },
+      { x: 315, y: FLOOR_Y - 14, w: 100, h: 14, period: 3.1, warnAt: 1.3, activeAt: 2.1, phase: 0.0 },
+      { x: 580, y: FLOOR_Y - 14, w: 105, h: 14, period: 3.1, warnAt: 1.3, activeAt: 2.1, phase: 1.55 },
     ],
     mirrors: [
-      { x: 480, y: 150, angle: 90 },
-      { x: 480, y: 420, angle: 0 },
+      { x: 320, y: 150, angle: 0 },   // upper lane bounce / split
+      { x: 320, y: 410, angle: 90 },  // lower lane route
+      { x: 620, y: 150, angle: 45 },  // upper receiver feeder
+      { x: 620, y: 410, angle: 135 }, // lower receiver feeder
     ],
   },
   {
@@ -151,6 +163,7 @@ let state = {
   sparks: [],
   emitter: null,
   receiver: null,
+  receivers: [],
   relays: [],
   walls: [],
   platforms: [],
@@ -247,7 +260,12 @@ function loadLevel(index) {
   state.beamSegments = [];
 
   state.emitter = { ...def.emitter };
-  state.receiver = { ...def.receiver, energized: false, charge: 0 };
+  state.receivers = (def.receivers ? def.receivers : [def.receiver]).map((r) => ({
+    ...r,
+    energized: false,
+    charge: 0,
+  }));
+  state.receiver = state.receivers[0];
   state.relays = def.relays.map((r) => ({ x: r.x, y: r.y, energized: false, pulse: Math.random() * Math.PI * 2 }));
   state.walls = def.walls.map((w) => ({ ...w }));
   state.platforms = (def.platforms || []).map((pl) => ({ ...pl }));
@@ -611,7 +629,7 @@ function getMirrorEndpoints(mirror) {
 function recomputeBeams() {
   state.beamSegments = [];
   for (const r of state.relays) r.energized = false;
-  state.receiver.energized = false;
+  for (const rec of state.receivers) rec.energized = false;
 
   const rad = (state.emitter.dir * Math.PI) / 180;
   let ox = state.emitter.x + Math.cos(rad) * (NODE_RADIUS - 2);
@@ -661,10 +679,13 @@ function recomputeBeams() {
       }
     }
 
-    // Receiver Core
-    const recHit = intersectRayCircle(ox, oy, dx, dy, state.receiver.x, state.receiver.y, RECEIVER_RADIUS - 2);
-    if (recHit && recHit.t < closest.t) {
-      closest = { ...recHit, type: "receiver" };
+    // Solar Receivers
+    for (let ri = 0; ri < state.receivers.length; ri++) {
+      const rec = state.receivers[ri];
+      const recHit = intersectRayCircle(ox, oy, dx, dy, rec.x, rec.y, RECEIVER_RADIUS - 2);
+      if (recHit && recHit.t < closest.t) {
+        closest = { ...recHit, type: "receiver", receiverIndex: ri };
+      }
     }
 
     state.beamSegments.push({ x1: ox, y1: oy, x2: closest.x, y2: closest.y });
@@ -690,7 +711,7 @@ function recomputeBeams() {
       ox = closest.x;
       oy = closest.y;
     } else if (closest.type === "receiver") {
-      state.receiver.energized = true;
+      state.receivers[closest.receiverIndex].energized = true;
       break;
     } else {
       break;
@@ -698,7 +719,7 @@ function recomputeBeams() {
   }
 
   state.allRelaysEnergized = state.relays.every((r) => r.energized);
-  state.receiverEnergized = state.receiver.energized;
+  state.receiverEnergized = state.receivers.some((r) => r.energized);
 }
 
 function spawnSparks(x, y, color, count) {
@@ -719,20 +740,22 @@ function spawnSparks(x, y, color, count) {
 
 function updateHUD() {
   const activeRelays = state.relays.filter((r) => r.energized).length;
-  const activeReceivers = state.receiver && state.receiver.charge >= 1 ? 1 : 0;
+  const totalReceivers = state.receivers.length || 1;
+  const activeReceivers = state.receivers.filter((r) => r.charge >= 1).length;
   ui.levelDisplay.textContent = `${state.levelIndex + 1} / ${LEVELS.length}`;
   ui.relayDisplay.textContent = `${activeRelays} / ${state.relays.length}`;
   if (ui.receiverDisplay) {
-    ui.receiverDisplay.textContent = `${activeReceivers} / 1`;
+    ui.receiverDisplay.textContent = `${activeReceivers} / ${totalReceivers}`;
   }
   ui.movesDisplay.textContent = String(state.moves);
 
   if (state.receiverEnergized && !state.allRelaysEnergized) {
-    ui.statusText.textContent = "Core hit, but Shadow Relays are still offline! Route the beam through every relay.";
-  } else if (state.receiver && state.receiver.charge >= 1) {
-    ui.statusText.textContent = "Solar receiver activated! Sector link complete.";
+    ui.statusText.textContent = "Receiver hit, but Shadow Relays are still offline! Route the beam through every relay.";
+  } else if (activeReceivers === totalReceivers) {
+    ui.statusText.textContent = "All solar receivers activated! Sector link complete.";
   } else if (state.allRelaysEnergized && state.receiverEnergized) {
-    ui.statusText.textContent = `Charging solar receiver: ${Math.round((state.receiver.charge || 0) * 100)}%`;
+    const charging = state.receivers.find((r) => r.energized);
+    ui.statusText.textContent = `Charging solar receiver: ${Math.round(((charging && charging.charge) || 0) * 100)}% (${activeReceivers}/${totalReceivers} online)`;
   } else {
     ui.statusText.textContent = `Sector ${state.levelIndex + 1}: ${LEVELS[state.levelIndex].name} — Click/drag reflectors or press Q/E to tilt.`;
   }
@@ -841,21 +864,28 @@ function update(dt) {
 
   // Solar receiver charging progress & win condition
   if (state.mode === GAME_STATE.PLAYING) {
-    if (state.receiverEnergized && state.allRelaysEnergized) {
-      state.receiver.charge = Math.min(1, state.receiver.charge + dt * 0.9);
-      if (Math.random() < 0.45) {
-        spawnSparks(state.receiver.x, state.receiver.y, "#ffea00", 2);
-      }
-      if (state.receiver.charge >= 1) {
-        updateHUD();
-        state.clearTimer += dt;
-        if (state.clearTimer >= 0.45) {
-          const isLast = state.levelIndex >= LEVELS.length - 1;
-          setMode(isLast ? GAME_STATE.VICTORY : GAME_STATE.LEVEL_CLEAR);
+    let allCharged = true;
+    for (const rec of state.receivers) {
+      if (rec.energized && state.allRelaysEnergized) {
+        rec.charge = Math.min(1, rec.charge + dt * 0.9);
+        if (Math.random() < 0.45) {
+          spawnSparks(rec.x, rec.y, "#ffea00", 2);
         }
+      } else if (rec.charge < 1) {
+        // Slowly decay only while still charging; once locked at 100%, stay activated!
+        rec.charge = Math.max(0, rec.charge - dt * 0.55);
+      }
+      if (rec.charge < 1) allCharged = false;
+    }
+
+    if (allCharged && state.receivers.length > 0) {
+      updateHUD();
+      state.clearTimer += dt;
+      if (state.clearTimer >= 0.45) {
+        const isLast = state.levelIndex >= LEVELS.length - 1;
+        setMode(isLast ? GAME_STATE.VICTORY : GAME_STATE.LEVEL_CLEAR);
       }
     } else {
-      state.receiver.charge = Math.max(0, state.receiver.charge - dt * 0.65);
       state.clearTimer = 0;
     }
   }
@@ -1282,7 +1312,12 @@ function drawRelays() {
 }
 
 function drawReceiver() {
-  const rec = state.receiver;
+  for (const rec of state.receivers) {
+    drawSingleReceiver(rec);
+  }
+}
+
+function drawSingleReceiver(rec) {
   const charge = rec.charge || 0;
   const fullyActive = rec.energized && state.allRelaysEnergized;
   const color = charge >= 1 ? "#00e5ff" : fullyActive ? "#ffea00" : rec.energized ? "#ff9100" : "#b388ff";
