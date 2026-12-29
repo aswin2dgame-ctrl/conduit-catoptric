@@ -15,6 +15,8 @@ const NODE_RADIUS = 22;
 const RELAY_RADIUS = 18;
 const RECEIVER_RADIUS = 24;
 const FLOOR_Y = LOGICAL_HEIGHT - 44;
+const HISTORY_DELAY_SEC = 3.0;
+const HISTORY_CAPACITY = 256; // ~4.2s at 60 FPS, fixed-size ring buffer (zero GC churn)
 
 const GAME_STATE = {
   MENU: "menu",
@@ -142,6 +144,19 @@ let state = {
   mirrors: [],
   clearTimer: 0,
   keys: { left: false, right: false, jump: false },
+  playerHistory: {
+    buffer: Array.from({ length: HISTORY_CAPACITY }, () => ({
+      t: 0,
+      x: 0,
+      y: 0,
+      facing: 1,
+      animState: "idle",
+      animTime: 0,
+    })),
+    head: 0,
+    count: 0,
+    lastRecordTime: -1,
+  },
   player: {
     x: 90,
     y: FLOOR_Y - 46,
@@ -240,6 +255,12 @@ function loadLevel(index) {
   state.player.coyoteTimer = 0;
   state.player.facing = 1;
   state.player.animState = "idle";
+
+  // Reset circular movement history buffer
+  state.playerHistory.head = 0;
+  state.playerHistory.count = 0;
+  state.playerHistory.lastRecordTime = -1;
+  recordPlayerHistory();
 
   recomputeBeams();
   updateHUD();
@@ -690,6 +711,7 @@ function update(dt) {
   // Update player technician
   if (state.mode === GAME_STATE.PLAYING) {
     updatePlayer(dt);
+    recordPlayerHistory();
   }
 
   // Update relay pulses
@@ -1444,6 +1466,66 @@ function updatePlayer(dt) {
     p.animState = "idle";
     p.animTime += dt * 2.5;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Optimized Player Movement History (Fixed-Size Ring Buffer)
+// ---------------------------------------------------------------------------
+function recordPlayerHistory() {
+  const h = state.playerHistory;
+  const p = state.player;
+  const now = state.time;
+
+  // Throttle slightly to ~60Hz max to keep memory compact and deterministic
+  if (h.count > 0 && now - h.lastRecordTime < 1 / 62) return;
+
+  const slot = h.buffer[h.head];
+  slot.t = now;
+  slot.x = p.x;
+  slot.y = p.y;
+  slot.facing = p.facing;
+  slot.animState = p.animState;
+  slot.animTime = p.animTime;
+
+  h.head = (h.head + 1) % HISTORY_CAPACITY;
+  if (h.count < HISTORY_CAPACITY) h.count += 1;
+  h.lastRecordTime = now;
+}
+
+function getPlayerStateAtDelay(delaySeconds = HISTORY_DELAY_SEC) {
+  const h = state.playerHistory;
+  if (h.count === 0) return null;
+
+  const targetTime = state.time - delaySeconds;
+  const oldestIdx = (h.head - h.count + HISTORY_CAPACITY) % HISTORY_CAPACITY;
+  const oldest = h.buffer[oldestIdx];
+
+  // Not enough history recorded yet
+  if (targetTime < oldest.t) return null;
+
+  // Walk backward from newest sample to find the pair bracketing targetTime
+  let nextIdx = (h.head - 1 + HISTORY_CAPACITY) % HISTORY_CAPACITY;
+  let next = h.buffer[nextIdx];
+
+  for (let i = 1; i < h.count; i++) {
+    const prevIdx = (h.head - 1 - i + HISTORY_CAPACITY) % HISTORY_CAPACITY;
+    const prev = h.buffer[prevIdx];
+    if (prev.t <= targetTime && targetTime <= next.t) {
+      const span = next.t - prev.t;
+      const alpha = span > 1e-6 ? (targetTime - prev.t) / span : 0;
+      return {
+        t: targetTime,
+        x: prev.x + (next.x - prev.x) * alpha,
+        y: prev.y + (next.y - prev.y) * alpha,
+        facing: prev.facing,
+        animState: prev.animState,
+        animTime: prev.animTime + (next.animTime - prev.animTime) * alpha,
+      };
+    }
+    next = prev;
+  }
+
+  return oldest;
 }
 
 function drawFloorDeck() {
