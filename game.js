@@ -101,6 +101,10 @@ let state = {
   moves: 0,
   time: 0,
   hoveredMirror: -1,
+  draggingMirror: -1,
+  dragMoved: false,
+  dragStartX: 0,
+  dragStartY: 0,
   receiverEnergized: false,
   allRelaysEnergized: false,
   beamSegments: [],
@@ -180,6 +184,8 @@ function loadLevel(index) {
   state.moves = 0;
   state.clearTimer = 0;
   state.hoveredMirror = -1;
+  state.draggingMirror = -1;
+  state.dragMoved = false;
   state.sparks = [];
   state.beamSegments = [];
 
@@ -291,12 +297,32 @@ function rotateMirror(index, deltaDeg) {
 function setupInput() {
   canvas.addEventListener("mousemove", (evt) => {
     const pos = getCanvasCoords(evt);
+
+    if (state.draggingMirror >= 0 && state.mode === GAME_STATE.PLAYING) {
+      const m = state.mirrors[state.draggingMirror];
+      const movedDist = Math.hypot(pos.x - state.dragStartX, pos.y - state.dragStartY);
+      if (movedDist > 5) {
+        state.dragMoved = true;
+        // Tilt reflector toward pointer angle (angle 0 = horizontal, positive = CCW)
+        const angleRad = Math.atan2(-(pos.y - m.y), pos.x - m.x);
+        const angleDeg = (angleRad * 180) / Math.PI;
+        m.angle = angleDeg;
+        m.targetAngle = angleDeg;
+        recomputeBeams();
+        updateHUD();
+      }
+      canvas.style.cursor = "grabbing";
+      return;
+    }
+
     state.hoveredMirror = findMirrorAt(pos.x, pos.y);
-    canvas.style.cursor = state.hoveredMirror >= 0 && state.mode === GAME_STATE.PLAYING ? "pointer" : "default";
+    canvas.style.cursor = state.hoveredMirror >= 0 && state.mode === GAME_STATE.PLAYING ? "grab" : "default";
   });
 
   canvas.addEventListener("mouseleave", () => {
-    state.hoveredMirror = -1;
+    if (state.draggingMirror === -1) {
+      state.hoveredMirror = -1;
+    }
   });
 
   canvas.addEventListener("mousedown", (evt) => {
@@ -304,8 +330,32 @@ function setupInput() {
     const pos = getCanvasCoords(evt);
     const idx = findMirrorAt(pos.x, pos.y);
     if (idx >= 0) {
-      const step = evt.button === 2 ? -45 : 45;
-      rotateMirror(idx, step);
+      if (evt.button === 2) {
+        rotateMirror(idx, -45);
+      } else {
+        state.draggingMirror = idx;
+        state.dragMoved = false;
+        state.dragStartX = pos.x;
+        state.dragStartY = pos.y;
+        canvas.style.cursor = "grabbing";
+      }
+    }
+  });
+
+  window.addEventListener("mouseup", () => {
+    if (state.draggingMirror >= 0) {
+      if (!state.dragMoved) {
+        rotateMirror(state.draggingMirror, 45);
+      } else {
+        // Count the drag adjustment as one move and emit a subtle spark
+        const m = state.mirrors[state.draggingMirror];
+        state.moves += 1;
+        spawnSparks(m.x, m.y, "#ffea00", 6);
+        updateHUD();
+      }
+      state.draggingMirror = -1;
+      state.dragMoved = false;
+      canvas.style.cursor = state.hoveredMirror >= 0 ? "grab" : "default";
     }
   });
 
@@ -1012,7 +1062,7 @@ function drawReceiver() {
 function drawMirrors() {
   for (let i = 0; i < state.mirrors.length; i++) {
     const m = state.mirrors[i];
-    const isHovered = i === state.hoveredMirror && state.mode === GAME_STATE.PLAYING;
+    const isHovered = (i === state.hoveredMirror || i === state.draggingMirror) && state.mode === GAME_STATE.PLAYING;
     const rad = (m.angle * Math.PI) / 180;
 
     ctx.save();
