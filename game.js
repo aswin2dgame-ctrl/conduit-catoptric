@@ -320,6 +320,7 @@ function setMode(newMode) {
       "Resume"
     );
   } else if (newMode === GAME_STATE.LEVEL_CLEAR) {
+    playSound("victory");
     if (state.levelIndex === 0) {
       showOverlay(
         "LEVEL 1 COMPLETE — VICTORY",
@@ -334,12 +335,14 @@ function setMode(newMode) {
       );
     }
   } else if (newMode === GAME_STATE.GAME_OVER) {
+    playSound("defeat");
     showOverlay(
       "SHADOW CAUGHT YOU",
       "Your trailing shadow closed the loop. Stay moving and outpace your 3-second echo.",
       "Restart"
     );
   } else if (newMode === GAME_STATE.VICTORY) {
+    playSound("victory");
     showOverlay(
       "VICTORY — GRID STABILIZED",
       `All ${LEVELS.length} sectors and every solar receiver are online. Plasma Conduit: Shadow Relay complete!`,
@@ -350,6 +353,84 @@ function setMode(newMode) {
   }
 
   ui.pauseBtn.textContent = newMode === GAME_STATE.PAUSED ? "Resume" : "Pause";
+}
+
+// ---------------------------------------------------------------------------
+// Synthesized Web Audio Sound Effects (No External Assets Needed)
+// ---------------------------------------------------------------------------
+let audioCtx = null;
+
+function ensureAudio() {
+  if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioCtor();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+}
+
+function playSound(type) {
+  ensureAudio();
+  if (!audioCtx) return;
+
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  if (type === "jump") {
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(480, now + 0.14);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  } else if (type === "rotate") {
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(760, now + 0.05);
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  } else if (type === "activate") {
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(523.25, now);
+    osc.frequency.exponentialRampToValueAtTime(1046.5, now + 0.25);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    osc.start(now);
+    osc.stop(now + 0.36);
+  } else if (type === "surge") {
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.linearRampToValueAtTime(95, now + 0.12);
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  } else if (type === "victory") {
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(440, now);
+    osc.frequency.setValueAtTime(554.37, now + 0.1);
+    osc.frequency.setValueAtTime(659.25, now + 0.2);
+    osc.frequency.setValueAtTime(880, now + 0.32);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    osc.start(now);
+    osc.stop(now + 0.6);
+  } else if (type === "defeat") {
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(65, now + 0.42);
+    gain.gain.setValueAtTime(0.13, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+    osc.start(now);
+    osc.stop(now + 0.46);
+  }
 }
 
 function showOverlay(title, desc, btnText) {
@@ -388,6 +469,7 @@ function rotateMirror(index, deltaDeg) {
   m.targetAngle = m.targetAngle + deltaDeg;
   m.angle = m.targetAngle; // snap immediately for crisp raycast feedback
   state.moves += 1;
+  playSound("rotate");
   spawnSparks(m.x, m.y, "#00e5ff", 8);
   recomputeBeams();
   updateHUD();
@@ -879,6 +961,7 @@ function update(dt) {
     for (const sg of state.surges) {
       sg.timer = (sg.timer + dt) % sg.period;
       if (sg.timer >= sg.activeAt) {
+        if (sg.mode !== "active") playSound("surge");
         sg.mode = "active";
         if (Math.random() < 0.45) {
           spawnSparks(
@@ -937,8 +1020,13 @@ function update(dt) {
     let allCharged = true;
     for (const rec of state.receivers) {
       if (rec.energized && state.allRelaysEnergized) {
+        const wasLocked = rec.charge >= 1;
         rec.charge = Math.min(1, rec.charge + dt * 0.9);
-        if (Math.random() < 0.45) {
+        if (!wasLocked && rec.charge >= 1) {
+          playSound("activate");
+          spawnSparks(rec.x, rec.y, "#00e5ff", 18);
+          spawnSparks(rec.x, rec.y, "#ffea00", 14);
+        } else if (Math.random() < 0.45) {
           spawnSparks(rec.x, rec.y, "#ffea00", 2);
         }
       } else if (rec.charge < 1) {
@@ -1612,6 +1700,7 @@ function updatePlayer(dt) {
     p.vy = p.jumpForce;
     p.grounded = false;
     p.coyoteTimer = 0;
+    playSound("jump");
     spawnSparks(p.x + p.w / 2, p.y + p.h, "#00e5ff", 7);
   }
 
@@ -1679,6 +1768,9 @@ function updatePlayer(dt) {
   } else if (Math.abs(p.vx) > 20) {
     p.animState = "run";
     p.animTime += dt * (4 + (Math.abs(p.vx) / p.maxSpeed) * 8);
+    if (Math.random() < 0.25) {
+      spawnSparks(p.x + p.w / 2 - p.facing * 6, p.y + p.h, "#00e5ff", 1);
+    }
   } else {
     p.animState = "idle";
     p.animTime += dt * 2.5;
