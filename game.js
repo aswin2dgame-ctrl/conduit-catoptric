@@ -263,6 +263,9 @@ function loadLevel(index) {
   state.dragMoved = false;
   state.sparks = [];
   state.beamSegments = [];
+  state.keys.left = false;
+  state.keys.right = false;
+  state.keys.jump = false;
 
   state.emitter = { ...def.emitter };
   state.receivers = (def.receivers ? def.receivers : [def.receiver]).map((r) => ({
