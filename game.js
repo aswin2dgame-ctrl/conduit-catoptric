@@ -125,6 +125,7 @@ let state = {
   moves: 0,
   time: 0,
   hoveredMirror: -1,
+  selectedMirror: 0,
   draggingMirror: -1,
   dragMoved: false,
   dragStartX: 0,
@@ -209,6 +210,7 @@ function loadLevel(index) {
   state.moves = 0;
   state.clearTimer = 0;
   state.hoveredMirror = -1;
+  state.selectedMirror = 0;
   state.draggingMirror = -1;
   state.dragMoved = false;
   state.sparks = [];
@@ -359,6 +361,7 @@ function setupInput() {
       if (evt.button === 2) {
         rotateMirror(idx, -45);
       } else {
+        state.selectedMirror = idx;
         state.draggingMirror = idx;
         state.dragMoved = false;
         state.dragStartX = pos.x;
@@ -408,6 +411,22 @@ function setupInput() {
         advanceLevel();
       } else if (state.mode === GAME_STATE.PAUSED) {
         setMode(GAME_STATE.PLAYING);
+      }
+    } else if (key === "q" || key === "Q") {
+      if (state.mode === GAME_STATE.PLAYING) {
+        const idx = state.hoveredMirror >= 0 ? state.hoveredMirror : state.selectedMirror;
+        if (idx >= 0 && idx < state.mirrors.length) {
+          state.selectedMirror = idx;
+          rotateMirror(idx, 5); // counterclockwise
+        }
+      }
+    } else if (key === "e" || key === "E") {
+      if (state.mode === GAME_STATE.PLAYING) {
+        const idx = state.hoveredMirror >= 0 ? state.hoveredMirror : state.selectedMirror;
+        if (idx >= 0 && idx < state.mirrors.length) {
+          state.selectedMirror = idx;
+          rotateMirror(idx, -5); // clockwise
+        }
       }
     } else if (key === "r" || key === "R") {
       if (state.mode === GAME_STATE.PLAYING || state.mode === GAME_STATE.PAUSED) {
@@ -1185,6 +1204,30 @@ function drawMirrors() {
     ctx.fill();
     ctx.stroke();
 
+    ctx.restore();
+
+    // Live angle readout badge (unrotated)
+    const isSelected = i === state.selectedMirror && state.mode === GAME_STATE.PLAYING;
+    const normAngle = Math.round(((m.angle % 360) + 360) % 360);
+    const label = `${normAngle}°`;
+    ctx.save();
+    ctx.font = "600 11px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const bx = m.x;
+    const by = m.y + MIRROR_HALF_LEN + 18;
+    const bw = 38;
+    const bh = 16;
+    ctx.fillStyle = isHovered || isSelected ? "rgba(17, 24, 42, 0.92)" : "rgba(10, 14, 24, 0.72)";
+    ctx.strokeStyle = isHovered ? "#ffea00" : isSelected ? "#00e5ff" : "rgba(179, 136, 255, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.rect(bx - bw / 2, by - bh / 2, bw, bh);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isHovered ? "#ffea00" : isSelected ? "#00e5ff" : "#cfd8f3";
+    ctx.fillText(label, bx, by + 0.5);
     ctx.restore();
   }
 }
