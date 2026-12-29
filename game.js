@@ -869,6 +869,9 @@ function render() {
   drawShadowEnemy();
   drawPlayer();
   drawSparks();
+  if (state.levelIndex === 0 && state.mode === GAME_STATE.PLAYING) {
+    drawTutorialHints();
+  }
 }
 
 function drawSubstationBackground() {
@@ -1918,6 +1921,56 @@ function drawPlayer() {
   ctx.shadowBlur = 10;
   ctx.fillRect(1, -20, 7, 5);
   ctx.shadowBlur = 0;
+
+  ctx.restore();
+}
+
+function drawTutorialHints() {
+  ctx.save();
+
+  const drawCallout = (x, y, text, color) => {
+    ctx.font = "600 12px 'Segoe UI', sans-serif";
+    const padX = 10;
+    const w = ctx.measureText(text).width + padX * 2;
+    const h = 24;
+    ctx.fillStyle = "rgba(9, 13, 24, 0.86)";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.rect(x - w / 2, y - h / 2, w, h);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, x, y + 0.5);
+  };
+
+  // Top tutorial banner
+  drawCallout(
+    LOGICAL_WIDTH / 2,
+    46,
+    "TUTORIAL: Tilt the reflector (Click/Drag or Q/E) to aim the sunbeam into the Solar Receiver!",
+    "#00e5ff"
+  );
+
+  // Near the single parabolic reflector
+  const m = state.mirrors[0];
+  if (m && !state.receiverEnergized) {
+    drawCallout(m.x + 115, m.y + 4, "← Drag or press Q/E (Target: 45°)", "#ffea00");
+  }
+
+  // Near the solar receiver
+  const rec = state.receiver;
+  if (rec) {
+    drawCallout(
+      rec.x - 145,
+      rec.y - 6,
+      state.receiverEnergized ? "Charging! Hold alignment →" : "Align sunbeam here →",
+      state.receiverEnergized ? "#76ff03" : "#ff9100"
+    );
+  }
 
   ctx.restore();
 }
